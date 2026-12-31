@@ -10,7 +10,7 @@
 - Reúne tudo numa biblioteca, com abas para ver só os live ou só os estáticos.
 - Com imagem, aplica o papel de parede e fecha: nada fica rodando.
 - Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
-- Ajusta à tela de três jeitos: preencher (corta a sobra), mostrar inteiro (com barras) ou esticar.
+- Encaixa na tela de três jeitos: preencher (corta a sobra), ajustar à tela (mostra inteiro, com barras) ou esticar.
 - Aceita um papel de parede diferente em cada monitor.
 - No **modo leve**, toca uma cópia do vídeo com até 30 quadros por segundo, no tamanho do seu monitor. A cópia é criada uma vez, e o arquivo original não muda.
 - Sem som, não abre nenhuma conexão com o sistema de áudio.

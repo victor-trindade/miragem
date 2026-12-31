@@ -442,8 +442,8 @@ class Janela(Adw.ApplicationWindow):
         exibicao = Adw.PreferencesGroup(title="Exibição")
         opcoes = list(comum.AJUSTES)
         ajuste = Adw.ComboRow(
-            title="Ajuste à tela",
-            model=Gtk.StringList.new(["Preencher", "Mostrar inteiro", "Esticar"]),
+            title="Encaixe na tela",
+            model=Gtk.StringList.new(["Preencher", "Ajustar à tela", "Esticar"]),
             selected=opcoes.index(self.config["ajuste"]),
         )
         explicacoes = (

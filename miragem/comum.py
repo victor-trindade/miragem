@@ -21,14 +21,21 @@ ESTADO = os.path.join(DIR_CONFIG, "estado.json")
 AUTOSTART = os.path.join(GLib.get_user_config_dir(), "autostart", f"{APP_ID}.desktop")
 
 DIR_VIDEOS = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or GLib.get_home_dir()
-PASTAS = [os.path.join(DIR_VIDEOS, "Miragem"), os.path.join(DIR_VIDEOS, "Hidamari")]
-EXTENSOES = (".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ogv")
+DIR_IMAGENS = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or GLib.get_home_dir()
+PASTAS = [
+    os.path.join(DIR_VIDEOS, "Miragem"),
+    os.path.join(DIR_VIDEOS, "Hidamari"),
+    os.path.join(DIR_IMAGENS, "Miragem"),
+    "/usr/share/backgrounds",
+]
+VIDEOS = (".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ogv")
+IMAGENS = (".jpg", ".jpeg", ".png", ".webp")
 
 PADRAO = {
     "ativo": True,
-    "video": "",  # usado nos monitores sem escolha própria
-    "monitores": {},  # conector -> vídeo
-    "extras": [],  # vídeos adicionados de fora das pastas
+    "papel": "",  # vídeo ou imagem dos monitores sem escolha própria
+    "monitores": {},  # conector -> vídeo ou imagem
+    "extras": [],  # arquivos adicionados de fora das pastas
     "mudo": True,
     "volume": 50,
     "pausar_maximizado": True,
@@ -65,7 +72,7 @@ def _do_hidamari():
         fontes = antigo.get("data_source")
         if antigo.get("mode") == "MODE_VIDEO" and isinstance(fontes, dict):
             return {
-                "video": fontes.get("Default") or "",
+                "papel": fontes.get("Default") or "",
                 "mudo": bool(antigo.get("is_mute", True)),
                 "volume": int(antigo.get("audio_volume", 50)),
                 "pausar_maximizado": bool(antigo.get("is_pause_when_maximized", True)),
@@ -81,22 +88,26 @@ def ler_config():
     return {k: lido[k] if type(lido.get(k)) is type(v) else v for k, v in PADRAO.items()}
 
 
-def video_do_monitor(config, conector):
+def eh_imagem(caminho):
+    return caminho.lower().endswith(IMAGENS)
+
+
+def papel_do_monitor(config, conector):
     escolhido = config["monitores"].get(conector)
-    return escolhido if escolhido and os.path.isfile(escolhido) else config["video"]
+    return escolhido if escolhido and os.path.isfile(escolhido) else config["papel"]
 
 
-def _marca(video, *extra):
-    """Identifica o conteúdo: trocar o arquivo do vídeo muda a marca."""
+def _marca(arquivo, *extra):
+    """Identifica o conteúdo: trocar o arquivo muda a marca."""
     try:
-        texto = ":".join([video, str(os.stat(video).st_mtime_ns), *map(str, extra)])
+        texto = ":".join([arquivo, str(os.stat(arquivo).st_mtime_ns), *map(str, extra)])
     except OSError:
         return None
     return hashlib.sha1(texto.encode()).hexdigest()
 
 
-def caminho_imagem(pasta, video):
-    marca = _marca(video)
+def caminho_imagem(pasta, arquivo):
+    marca = _marca(arquivo)
     return marca and os.path.join(pasta, marca + ".jpg")
 
 

@@ -16,7 +16,7 @@ os.environ.update(XDG_CONFIG_HOME=pasta, XDG_DATA_HOME=pasta, XDG_CACHE_HOME=pas
 os.environ["GSETTINGS_BACKEND"] = "memory"
 os.makedirs(f"{pasta}/miragem")
 with open(f"{pasta}/miragem/config.json", "w") as f:
-    json.dump({"video": os.path.abspath(sys.argv[1]), "modo_leve": False, "pausar_maximizado": False}, f)
+    json.dump({"papel": os.path.abspath(sys.argv[1]), "modo_leve": False, "pausar_maximizado": False}, f)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from miragem import motor

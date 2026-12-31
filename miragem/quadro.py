@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Extrai um quadro de um vídeo para imagem: python -m miragem.quadro VIDEO SAIDA [LARGURA]
+"""Gera uma imagem de um vídeo ou de outra imagem: python -m miragem.quadro ARQUIVO SAIDA [LARGURA]
 
 Sem largura, sai o primeiro quadro no tamanho original (fundo da área de trabalho). Com
 largura, sai uma miniatura tirada de um terço do vídeo, porque o começo costuma ser escuro.
@@ -14,10 +14,12 @@ import gi
 
 gi.require_version("Gst", "1.0")
 from gi.repository import Gst
-from PIL import Image
+from PIL import Image, ImageOps
+
+from miragem import comum
 
 
-def extrair(video, saida, largura=0):
+def ler_quadro(video, miniatura):
     Gst.init(None)
     tocador = Gst.ElementFactory.make("playbin", None)
     tocador.set_property("uri", Gst.filename_to_uri(video))
@@ -26,9 +28,9 @@ def extrair(video, saida, largura=0):
     try:
         tocador.set_state(Gst.State.PAUSED)
         if tocador.get_state(15 * Gst.SECOND)[0] != Gst.StateChangeReturn.SUCCESS:
-            return False
+            return None
         ok, duracao = tocador.query_duration(Gst.Format.TIME)
-        if largura and ok and duracao > 0:
+        if miniatura and ok and duracao > 0:
             tocador.seek_simple(
                 Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, duracao // 3
             )
@@ -38,7 +40,7 @@ def extrair(video, saida, largura=0):
             Gst.Caps.from_string("video/x-raw,format=RGB,pixel-aspect-ratio=1/1"),
         )
         if amostra is None:
-            return False
+            return None
         formato = amostra.get_caps().get_structure(0)
         l, a = formato.get_value("width"), formato.get_value("height")
         buffer = amostra.get_buffer()
@@ -46,7 +48,20 @@ def extrair(video, saida, largura=0):
     finally:
         tocador.set_state(Gst.State.NULL)
     # O GStreamer alinha cada linha em 4 bytes.
-    imagem = Image.frombuffer("RGB", (l, a), dados, "raw", "RGB", (l * 3 + 3) // 4 * 4, 1)
+    return Image.frombuffer("RGB", (l, a), dados, "raw", "RGB", (l * 3 + 3) // 4 * 4, 1)
+
+
+def gerar(arquivo, saida, largura=0):
+    if comum.eh_imagem(arquivo):
+        imagem = Image.open(arquivo)
+        if largura:
+            imagem.draft("RGB", (largura, largura))  # lê o JPEG já reduzido
+        imagem = ImageOps.exif_transpose(imagem).convert("RGB")
+    else:
+        imagem = ler_quadro(arquivo, bool(largura))
+    if imagem is None:
+        return False
+    l, a = imagem.size
     if largura and l > largura:
         imagem = imagem.resize((largura, max(1, a * largura // l)), Image.LANCZOS)
     os.makedirs(os.path.dirname(saida), exist_ok=True)
@@ -57,4 +72,4 @@ def extrair(video, saida, largura=0):
 
 
 if __name__ == "__main__":
-    sys.exit(0 if extrair(sys.argv[1], sys.argv[2], int((sys.argv[3:] or [0])[0])) else 1)
+    sys.exit(0 if gerar(sys.argv[1], sys.argv[2], int((sys.argv[3:] or [0])[0])) else 1)

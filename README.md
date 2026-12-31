@@ -1,14 +1,16 @@
 <p align="center"><img src="dados/icones/app.miragem.Miragem.svg" width="128" alt="Logo do Miragem"></p>
 <h1 align="center">Miragem</h1>
-<p align="center">Papel de parede em vídeo para Linux, feito para gastar pouca memória.<br><em>Lightweight video wallpaper for Linux, forked from Hidamari.</em></p>
+<p align="center">Papéis de parede live e estáticos para Linux, num lugar só, gastando pouca memória.<br><em>Lightweight video and image wallpapers for Linux, forked from Hidamari.</em></p>
 
 ![Janela do Miragem](imagens/janela.png)
 
 ## O que ele faz
 
-- Toca um vídeo no lugar do papel de parede, atrás das janelas e dos ícones.
+- Toca um vídeo (live) ou mostra uma imagem (estático) atrás das janelas e dos ícones.
+- Reúne tudo numa biblioteca, com abas para ver só os live ou só os estáticos.
+- Com imagem, aplica o papel de parede e fecha: nada fica rodando.
 - Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
-- Aceita um vídeo diferente em cada monitor.
+- Aceita um papel de parede diferente em cada monitor.
 - No **modo leve**, toca uma cópia do vídeo com até 30 quadros por segundo, no tamanho do seu monitor. A cópia é criada uma vez, e o arquivo original não muda.
 - Sem som, não abre nenhuma conexão com o sistema de áudio.
 - Usa o primeiro quadro do vídeo como imagem de fundo e devolve a sua imagem quando você desliga.
@@ -20,6 +22,7 @@ Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por se
 | Situação | Memória | Processador |
 |---|---|---|
 | Miragem tocando, modo leve | 92 MB | 25% |
+| Miragem com imagem | 0 | 0% |
 | Miragem com a tela bloqueada | 44 MB | perto de 0% |
 | Hidamari 3.7 recém-aberto | cerca de 407 MB | 17% |
 | Hidamari 3.7 depois de 7 horas, com 21 reprodutores acumulados | cerca de 5 GB | 632% |
@@ -43,7 +46,7 @@ A instalação vale só para o seu usuário. Para remover, rode `./desinstalar.s
 
 ## Usar
 
-Abra o **Miragem** no menu de aplicativos e clique num vídeo. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari` aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. Nos ajustes dá para ligar o som, a abertura com o computador e o modo leve.
+Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari`, as imagens de `Imagens/Miragem` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. Nos ajustes dá para ligar o som, a abertura com o computador e o modo leve.
 
 Fechar a janela não para o papel de parede. Para parar, desligue a chave no canto superior esquerdo.
 
@@ -62,6 +65,7 @@ Mudanças feitas a partir de 31 de dezembro de 2026:
 
 - reprodutor refeito em GStreamer, no lugar do VLC, num processo só;
 - correção do acúmulo de reprodutores, memória e conexões de som quando o monitor é detectado de novo;
+- papéis de parede estáticos na mesma biblioteca;
 - modo leve, repouso com a tela coberta ou bloqueada e pausa por monitor;
 - interface refeita em GTK 4 e libadwaita;
 - remoção das páginas da web, do streaming, do ícone na bandeja e do pacote Flatpak;

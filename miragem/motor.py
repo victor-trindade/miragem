@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Motor do Miragem: um processo só, que toca o vídeo atrás das janelas.
+"""Motor do Miragem: um processo só, que põe vídeos e imagens atrás das janelas.
 
 Regras que o mantêm leve:
 - um monitor tem no máximo uma Tela, e a Tela some junto com o monitor;
+- só com imagens, aplica o fundo e termina;
 - mudo não abre conexão de som nenhuma;
 - coberto por janela maximizada ou com a tela bloqueada, pausa e depois solta a memória.
 """
@@ -21,7 +22,7 @@ gi.require_version("GdkX11", "3.0")
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gst", "1.0")
 gi.require_version("Wnck", "3.0")
-from gi.repository import Gdk, GdkX11, Gio, GLib, Gst, Gtk, Wnck  # noqa: F401
+from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gst, Gtk, Wnck  # noqa: F401
 
 from miragem import comum
 
@@ -65,21 +66,12 @@ def criar_saida_de_video():
     raise RuntimeError("nenhuma saída de vídeo disponível")
 
 
-class Tela:
-    """O vídeo de um monitor."""
+class Moldura:
+    """Janela do tamanho do monitor, atrás das outras e dos ícones."""
 
     def __init__(self, conector):
         self.conector = conector
-        self.original = self.video = None
-        self.som = False
-        self.volume = 50
         self.area = None
-        self.tocador = None
-        self.posicao = 0
-        self.tocando = False
-        self.repouso_id = 0
-        self.montando = False
-
         self.janela = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
         self.janela.set_title(f"Miragem {conector}")
         self.janela.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
@@ -87,8 +79,6 @@ class Tela:
         self.janela.set_accept_focus(False)
         self.janela.set_skip_taskbar_hint(True)
         self.janela.set_skip_pager_hint(True)
-        self.janela.set_app_paintable(True)
-        self.janela.set_double_buffered(False)
         self.janela.connect("delete-event", lambda *_: True)
         self.janela.realize()
         # Os cliques passam para a área de trabalho (ícones e menu do sistema).
@@ -98,13 +88,80 @@ class Tela:
         chave = (area.x, area.y, area.width, area.height)
         if chave == self.area:
             return
-        mudou_tamanho = self.area is not None and self.area[2:] != chave[2:]
         self.area = chave
         self.janela.set_size_request(area.width, area.height)
         self.janela.resize(area.width, area.height)
         self.janela.move(area.x, area.y)
-        if mudou_tamanho:
-            self._ajustar_corte()
+        self.redimensionou()
+
+    def mostrar(self):
+        self.janela.show_all()
+        self.janela.get_window().lower()
+
+    def redimensionou(self):
+        pass
+
+    def tocar(self):
+        pass
+
+    def pausar(self):
+        pass
+
+    def destruir(self):
+        self.janela.destroy()
+
+
+class TelaImagem(Moldura):
+    """Imagem de um monitor que não é a mesma do fundo do sistema."""
+
+    def __init__(self, conector):
+        super().__init__(conector)
+        self.imagem = Gtk.Image()
+        self.janela.add(self.imagem)
+        self.original = None
+
+    def configurar(self, original, _video, _som, _volume):
+        if original != self.original:
+            self.original = original
+            self.redimensionou()
+
+    def redimensionou(self):
+        if not self.original or not self.area:
+            return
+        largura, altura = self.area[2:]
+        try:
+            _formato, l, a = GdkPixbuf.Pixbuf.get_file_info(self.original)
+            escala = max(largura / l, altura / a)
+            inteira = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                self.original, max(largura, round(l * escala)), max(altura, round(a * escala)), False
+            )
+        except (GLib.Error, TypeError, ZeroDivisionError) as e:
+            log.warning("%s: imagem não abriu: %s", self.conector, e)
+            return
+        x, y = (inteira.get_width() - largura) // 2, (inteira.get_height() - altura) // 2
+        self.imagem.set_from_pixbuf(inteira.new_subpixbuf(x, y, largura, altura))
+        self.mostrar()
+
+
+class TelaVideo(Moldura):
+    """O vídeo de um monitor."""
+
+    def __init__(self, conector):
+        super().__init__(conector)
+        self.original = self.video = None
+        self.som = False
+        self.volume = 50
+        self.tocador = None
+        self.posicao = 0
+        self.tocando = False
+        self.repouso_id = 0
+        self.montando = False
+
+        self.janela.set_app_paintable(True)
+        self.janela.set_double_buffered(False)
+
+    def redimensionou(self):
+        self._ajustar_corte()
 
     def configurar(self, original, video, som, volume):
         if self.tocador:
@@ -139,7 +196,7 @@ class Tela:
     def destruir(self):
         self._cancelar_repouso()
         self._soltar()
-        self.janela.destroy()
+        super().destruir()
 
     # --- interno ---
 
@@ -190,8 +247,7 @@ class Tela:
             self._ajustar_corte()
             # Busca em modo segmento: a repetição emenda sem recriar nada.
             self._buscar(Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, self.posicao)
-            self.janela.show()
-            self.janela.get_window().lower()
+            self.mostrar()
             if self.tocando:
                 self.tocador.set_state(Gst.State.PLAYING)
         elif msg.type == Gst.MessageType.SEGMENT_DONE:
@@ -361,7 +417,7 @@ class CopiasLeves:
 
 
 class Fundo:
-    """Põe um quadro do vídeo como fundo do GNOME e devolve o fundo original ao sair."""
+    """Cuida da imagem de fundo do GNOME e devolve a original ao desligar."""
 
     CHAVES = ("picture-uri", "picture-uri-dark")
 
@@ -370,58 +426,69 @@ class Fundo:
         esquema = "org.gnome.desktop.background"
         tem = fonte is not None and fonte.lookup(esquema, True) is not None
         self.ajustes = Gio.Settings.new(esquema) if tem else None
-        self.video = None
+        self.papel = None
 
-    def usar(self, video):
-        if self.ajustes is None or video == self.video or not os.path.isfile(video):
+    def usar(self, papel):
+        """Imagem vai direto para o fundo; de vídeo, vai o primeiro quadro."""
+        if self.ajustes is None or papel == self.papel or not os.path.isfile(papel):
             return
-        self.video = video
-        imagem = comum.caminho_imagem(os.path.join(comum.DIR_DADOS, "fundo"), video)
+        self.papel = papel
+        if comum.eh_imagem(papel):
+            self._aplicar(papel)
+            return
+        imagem = comum.caminho_imagem(os.path.join(comum.DIR_DADOS, "fundo"), papel)
         if os.path.exists(imagem):
             self._aplicar(imagem)
             return
         processo = Gio.Subprocess.new(
-            comum.comando("quadro", video, imagem), Gio.SubprocessFlags.STDERR_SILENCE
+            comum.comando("quadro", papel, imagem), Gio.SubprocessFlags.STDERR_SILENCE
         )
-        processo.wait_check_async(None, self._extraido, (video, imagem))
+        processo.wait_check_async(None, self._extraido, (papel, imagem))
 
     def _extraido(self, processo, resultado, dados):
-        video, imagem = dados
+        papel, imagem = dados
         try:
             processo.wait_check_finish(resultado)
         except GLib.Error as e:
             log.warning("sem quadro para o fundo: %s", e.message)
             return
-        if video == self.video:
+        if papel == self.papel:
             self._aplicar(imagem)
+            pasta = os.path.dirname(imagem)
+            for outro in os.listdir(pasta):
+                if os.path.join(pasta, outro) != imagem:
+                    os.remove(os.path.join(pasta, outro))
+
+    def _atual(self):
+        return {c: self.ajustes.get_string(c) for c in self.CHAVES}
 
     def _aplicar(self, imagem):
-        pasta = os.path.dirname(imagem)
-        if not os.path.exists(comum.ESTADO):
-            atual = {c: self.ajustes.get_string(c) for c in self.CHAVES}
-            comum.gravar_json(comum.ESTADO, {"fundo_original": atual})
+        estado = comum.ler_json(comum.ESTADO)
+        atual = self._atual()
+        # Se o fundo não é o que o Miragem pôs, foi a pessoa quem escolheu: é esse que volta.
+        if atual != estado.get("aplicado"):
+            estado["original"] = atual
         uri = GLib.filename_to_uri(imagem, None)
+        estado["aplicado"] = {c: uri for c in self.CHAVES}
+        comum.gravar_json(comum.ESTADO, estado)
         for chave in self.CHAVES:
-            if self.ajustes.get_string(chave) != uri:
-                self.ajustes.set_string(chave, uri)
+            self.ajustes.set_string(chave, uri)
         Gio.Settings.sync()
-        for outro in os.listdir(pasta):
-            if os.path.join(pasta, outro) != imagem:
-                os.remove(os.path.join(pasta, outro))
 
     def devolver(self):
-        self.video = None
-        original = comum.ler_json(comum.ESTADO).get("fundo_original")
-        if self.ajustes is None or not original:
+        self.papel = None
+        estado = comum.ler_json(comum.ESTADO)
+        if self.ajustes is None or not estado:
             return
-        for chave in self.CHAVES:
-            uri = original.get(chave, "")
-            # Quadro temporário do Hidamari não é o fundo original de ninguém.
-            if not uri or "/hidamari/static-" in uri:
-                self.ajustes.reset(chave)
-            else:
-                self.ajustes.set_string(chave, uri)
-        Gio.Settings.sync()
+        if self._atual() == estado.get("aplicado"):
+            for chave in self.CHAVES:
+                uri = estado.get("original", {}).get(chave, "")
+                # Quadro temporário do Hidamari não é o fundo original de ninguém.
+                if not uri or "/hidamari/static-" in uri:
+                    self.ajustes.reset(chave)
+                else:
+                    self.ajustes.set_string(chave, uri)
+            Gio.Settings.sync()
         os.remove(comum.ESTADO)
 
 
@@ -458,8 +525,8 @@ class Motor:
             self.sair(devolver_fundo=True)
             return
         self._conferir_monitores()
-        if self.config["quadro_no_fundo"]:
-            self.fundo.usar(self.config["video"])
+        if self.config["quadro_no_fundo"] or comum.eh_imagem(self.config["papel"]):
+            self.fundo.usar(self.config["papel"])
         else:
             self.fundo.devolver()
 
@@ -477,15 +544,18 @@ class Motor:
                     monitor.is_primary() or display.get_n_monitors() == 1,
                 )
         for conector in list(self.telas):
-            if conector not in self.monitores:
+            if self._tipo_de_tela(conector) is not type(self.telas[conector]):
                 self.telas.pop(conector).destruir()
         for conector, (area, escala, principal) in self.monitores.items():
-            original = video = comum.video_do_monitor(self.config, conector)
-            if self.config["modo_leve"]:
+            tipo = self._tipo_de_tela(conector)
+            if tipo is None:
+                continue
+            original = video = comum.papel_do_monitor(self.config, conector)
+            if self.config["modo_leve"] and tipo is TelaVideo:
                 video = self.copias.escolher(video, area.width * escala, area.height * escala)
             tela = self.telas.get(conector)
             if tela is None:
-                tela = self.telas[conector] = Tela(conector)
+                tela = self.telas[conector] = tipo(conector)
             tela.posicionar(area)
             tela.configurar(
                 original,
@@ -494,6 +564,22 @@ class Motor:
                 self.config["volume"],
             )
         self.atualizar_reproducao()
+
+    def _tipo_de_tela(self, conector):
+        """Classe da tela do monitor, ou None se o fundo do sistema já basta."""
+        if conector not in self.monitores:
+            return None
+        papel = comum.papel_do_monitor(self.config, conector)
+        if not papel:
+            return None
+        if not comum.eh_imagem(papel):
+            return TelaVideo
+        return TelaImagem if papel != self.config["papel"] or not self.fundo.ajustes else None
+
+    def dispensavel(self):
+        """Só há a imagem do fundo do sistema: não sobra trabalho para o motor."""
+        papeis = {self.config["papel"], *self.config["monitores"].values()} - {""}
+        return not self.telas and all(p == self.config["papel"] and comum.eh_imagem(p) for p in papeis)
 
     def atualizar_reproducao(self):
         for conector, tela in self.telas.items():
@@ -527,6 +613,8 @@ class Motor:
         if nova != self.config:
             self.config = nova
             self.aplicar()
+            if nova["ativo"] and self.dispensavel():
+                self.sair()
         return GLib.SOURCE_REMOVE
 
     def _bloqueio(self, _con, _de, _obj, _interface, _sinal, dados):
@@ -560,11 +648,12 @@ def main():
         return
     Gst.init(None)
     if not comum.ler_config()["ativo"]:
+        Fundo().devolver()
         return
     motor = Motor()
     for sinal in (signal.SIGINT, signal.SIGTERM):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sinal, motor.sair)
-    if motor.telas:
+    if not motor.dispensavel():
         Gtk.main()
 
 

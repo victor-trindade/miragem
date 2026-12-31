@@ -22,18 +22,18 @@ HIDAMARI = "https://github.com/jeffshee/hidamari"
 MIRAGEM = "https://github.com/victor-trindade/miragem"
 
 
-def nome_do_video(caminho):
+def nome_do_arquivo(caminho):
     return os.path.splitext(os.path.basename(caminho))[0]
 
 
-def listar_videos(config):
+def listar_papeis(config):
     achados = []
     for pasta in comum.PASTAS:
         if os.path.isdir(pasta):
             achados += [
                 os.path.join(pasta, n)
                 for n in sorted(os.listdir(pasta), key=str.lower)
-                if n.lower().endswith(comum.EXTENSOES)
+                if n.lower().endswith(comum.VIDEOS + comum.IMAGENS)
             ]
     achados += [v for v in config["extras"] if v not in achados and os.path.isfile(v)]
     return achados
@@ -59,11 +59,11 @@ def ligar_autostart(ligar):
 
 
 class Cartao(Gtk.Box):
-    """Um vídeo da grade: miniatura, nome e selo de escolhido."""
+    """Um vídeo ou imagem da grade: miniatura, nome e selo de escolhido."""
 
-    def __init__(self, video):
+    def __init__(self, papel):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        self.video = video
+        self.papel = papel
         self.add_css_class("cartao")
         self.set_cursor(Gdk.Cursor.new_from_name("pointer"))
         self.imagem = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
@@ -78,17 +78,21 @@ class Cartao(Gtk.Box):
         )
         self.selo.add_css_class("selo")
         camada.add_overlay(self.selo)
+        if not comum.eh_imagem(papel):
+            marca = Gtk.Label(label="Live", halign=Gtk.Align.START, valign=Gtk.Align.START)
+            marca.add_css_class("marca-live")
+            camada.add_overlay(marca)
         self.aviso = Gtk.Label(label="Não foi possível abrir", visible=False)
         self.aviso.add_css_class("dim-label")
         camada.add_overlay(self.aviso)
         self.append(camada)
         rotulo = Gtk.Label(
-            label=nome_do_video(video), ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=22,
+            label=nome_do_arquivo(papel), ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=22,
             margin_bottom=3, margin_start=4, margin_end=4,
         )
         rotulo.add_css_class("nome")
         self.append(rotulo)
-        self.set_tooltip_text(nome_do_video(video))
+        self.set_tooltip_text(nome_do_arquivo(papel))
 
     def marcar(self, escolhido):
         self.selo.set_visible(escolhido)
@@ -104,6 +108,8 @@ class Janela(Adw.ApplicationWindow):
         self.monitor = None  # None: todos
         self.fila = ThreadPoolExecutor(max_workers=2)
         self.pid_motor = None
+        self.pendente = False
+        self.filtro = None
         self._montar()
         self._recarregar()
 
@@ -113,7 +119,7 @@ class Janela(Adw.ApplicationWindow):
         )
         self.relogio = GLib.timeout_add_seconds(3, self._mostrar_consumo)
         self.connect("close-request", self._fechar)
-        if self.config["ativo"] and self.config["video"]:
+        if self.config["ativo"] and self.config["papel"]:
             comum.iniciar_motor()
 
     # --- montagem ---
@@ -122,14 +128,14 @@ class Janela(Adw.ApplicationWindow):
         barra = Adw.HeaderBar()
         self.chave = Gtk.Switch(
             valign=Gtk.Align.CENTER, active=self.config["ativo"],
-            tooltip_text="Ligar ou desligar o papel de parede em vídeo",
+            tooltip_text="Ligar ou desligar o Miragem",
         )
         self.chave.connect("notify::active", self._ligar)
         barra.pack_start(self.chave)
         ajustes = Gtk.Button(icon_name="emblem-system-symbolic", tooltip_text="Ajustes")
         ajustes.connect("clicked", lambda *_: self._abrir_ajustes())
         barra.pack_end(ajustes)
-        adicionar = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Adicionar vídeos")
+        adicionar = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Adicionar vídeos e imagens")
         adicionar.connect("clicked", self._escolher_arquivos)
         barra.pack_end(adicionar)
 
@@ -150,10 +156,19 @@ class Janela(Adw.ApplicationWindow):
         self.destaque.add_overlay(legenda)
 
         cabecalho = Gtk.Box(spacing=12, margin_top=8)
-        rotulo = Gtk.Label(label="Seus vídeos", xalign=0, hexpand=True)
+        rotulo = Gtk.Label(label="Biblioteca", xalign=0, hexpand=True)
         rotulo.add_css_class("title-4")
         cabecalho.append(rotulo)
-        self.seletor = Gtk.DropDown(valign=Gtk.Align.CENTER, tooltip_text="Onde aplicar o vídeo")
+        filtros = Gtk.Box(valign=Gtk.Align.CENTER)
+        filtros.add_css_class("linked")
+        primeiro = None
+        for texto, filtro in (("Todos", None), ("Live", "live"), ("Estáticos", "estatico")):
+            opcao = Gtk.ToggleButton(label=texto, group=primeiro, active=primeiro is None)
+            opcao.connect("toggled", self._filtrar, filtro)
+            primeiro = primeiro or opcao
+            filtros.append(opcao)
+        cabecalho.append(filtros)
+        self.seletor = Gtk.DropDown(valign=Gtk.Align.CENTER, tooltip_text="Onde aplicar")
         self.seletor.connect("notify::selected", self._trocou_monitor)
         cabecalho.append(self.seletor)
         lista = Gdk.Display.get_default().get_monitors()
@@ -166,15 +181,16 @@ class Janela(Adw.ApplicationWindow):
             activate_on_single_click=True, valign=Gtk.Align.START,
         )
         self.grade.add_css_class("videos")
-        self.grade.connect("child-activated", lambda _g, filho: self._usar(filho.get_child().video))
+        self.grade.set_filter_func(self._passa_no_filtro)
+        self.grade.connect("child-activated", lambda _g, filho: self._usar(filho.get_child().papel))
 
-        botao = Gtk.Button(label="Adicionar vídeos", halign=Gtk.Align.CENTER)
+        botao = Gtk.Button(label="Adicionar vídeos e imagens", halign=Gtk.Align.CENTER)
         botao.add_css_class("pill")
         botao.add_css_class("suggested-action")
         botao.connect("clicked", self._escolher_arquivos)
         self.vazio = Adw.StatusPage(
-            icon_name="video-x-generic-symbolic", title="Nenhum vídeo ainda", child=botao,
-            description="Adicione um vídeo ou arraste o arquivo para esta janela.",
+            icon_name="video-x-generic-symbolic", title="Nada por aqui ainda", child=botao,
+            description="Adicione um vídeo ou uma imagem, ou arraste o arquivo para esta janela.",
         )
 
         conteudo = Gtk.Box(
@@ -211,8 +227,8 @@ class Janela(Adw.ApplicationWindow):
     def _recarregar(self):
         self.grade.remove_all()
         self.cartoes = []
-        for video in listar_videos(self.config):
-            cartao = Cartao(video)
+        for papel in listar_papeis(self.config):
+            cartao = Cartao(papel)
             clique = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
             clique.connect("pressed", self._menu_do_cartao, cartao)
             cartao.add_controller(clique)
@@ -223,13 +239,23 @@ class Janela(Adw.ApplicationWindow):
         self.vazio.set_visible(not self.cartoes)
         self._refletir()
 
+    def _filtrar(self, botao, filtro):
+        if botao.get_active():
+            self.filtro = filtro
+            self.grade.invalidate_filter()
+
+    def _passa_no_filtro(self, filho):
+        if self.filtro is None:
+            return True
+        return comum.eh_imagem(filho.get_child().papel) == (self.filtro == "estatico")
+
     # --- miniaturas (fora da linha principal) ---
 
     def _miniatura(self, cartao):
-        imagem = comum.caminho_imagem(comum.DIR_CACHE, cartao.video)
+        imagem = comum.caminho_imagem(comum.DIR_CACHE, cartao.papel)
         if imagem and not os.path.exists(imagem):
             subprocess.run(
-                comum.comando("quadro", cartao.video, imagem, "960"),
+                comum.comando("quadro", cartao.papel, imagem, "960"),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False,
             )
         GLib.idle_add(self._por_miniatura, cartao, imagem)
@@ -247,16 +273,16 @@ class Janela(Adw.ApplicationWindow):
     # --- estado na tela ---
 
     def _atual(self):
-        return comum.video_do_monitor(self.config, self.monitor) if self.monitor else self.config["video"]
+        return comum.papel_do_monitor(self.config, self.monitor) if self.monitor else self.config["papel"]
 
     def _refletir(self):
         atual = self._atual()
         for cartao in self.cartoes:
-            cartao.marcar(cartao.video == atual)
+            cartao.marcar(cartao.papel == atual)
         existe = bool(atual) and os.path.isfile(atual)
         self.destaque.set_visible(existe)
         if existe:
-            self.titulo.set_label(nome_do_video(atual))
+            self.titulo.set_label(nome_do_arquivo(atual))
             imagem = comum.caminho_imagem(comum.DIR_CACHE, atual)
             if imagem and os.path.exists(imagem):
                 self.capa.set_filename(imagem)
@@ -265,6 +291,8 @@ class Janela(Adw.ApplicationWindow):
     def _mostrar_estado(self):
         if not self.config["ativo"]:
             texto = "Desligado"
+        elif comum.eh_imagem(self._atual()):
+            texto = "Papel de parede estático, sem gastar memória"
         elif self.pid_motor is None:
             texto = "Iniciando"
         elif self.config["pausar_maximizado"]:
@@ -285,6 +313,10 @@ class Janela(Adw.ApplicationWindow):
 
     def _motor_saiu(self, *_):
         self.pid_motor = None
+        # O motor pode ter saído enquanto uma escolha nova era gravada.
+        if self.pendente:
+            self.pendente = False
+            comum.iniciar_motor()
         self._mostrar_estado()
         self._mostrar_consumo()
 
@@ -306,8 +338,10 @@ class Janela(Adw.ApplicationWindow):
         # Relê antes de gravar, para não desfazer o que mudou por fora.
         self.config = {**comum.ler_config(), **mudancas}
         comum.gravar_json(comum.CONFIG, self.config)
-        if self.config["ativo"] and self.config["video"] and self.pid_motor is None:
+        if self.pid_motor is None:
             comum.iniciar_motor()
+        else:
+            self.pendente = True
         self._refletir()
 
     def _ligar(self, chave, _prop):
@@ -319,18 +353,19 @@ class Janela(Adw.ApplicationWindow):
         self.monitor = self.conectores[indice] if indice < len(self.conectores) else None
         self._refletir()
 
-    def _usar(self, video):
+    def _usar(self, papel):
         if self.monitor:
-            monitores = {**self.config["monitores"], self.monitor: video}
-            self._gravar(ativo=True, monitores=monitores, video=self.config["video"] or video)
+            monitores = {**self.config["monitores"], self.monitor: papel}
+            self._gravar(ativo=True, monitores=monitores, papel=self.config["papel"] or papel)
         else:
-            self._gravar(ativo=True, monitores={}, video=video)
+            self._gravar(ativo=True, monitores={}, papel=papel)
         self.chave.set_active(True)
 
     def _escolher_arquivos(self, *_):
-        filtro = Gtk.FileFilter(name="Vídeos")
-        filtro.add_mime_type("video/*")
-        dialogo = Gtk.FileDialog(title="Adicionar vídeos", default_filter=filtro)
+        filtro = Gtk.FileFilter(name="Vídeos e imagens")
+        for extensao in comum.VIDEOS + comum.IMAGENS:
+            filtro.add_suffix(extensao[1:])
+        dialogo = Gtk.FileDialog(title="Adicionar vídeos e imagens", default_filter=filtro)
         dialogo.open_multiple(self, None, self._escolheu)
 
     def _escolheu(self, dialogo, resultado):
@@ -341,15 +376,15 @@ class Janela(Adw.ApplicationWindow):
 
     def _adicionar(self, arquivos):
         caminhos = [a.get_path() for a in arquivos]
-        validos = [c for c in caminhos if c and c.lower().endswith(comum.EXTENSOES)]
+        validos = [c for c in caminhos if c and c.lower().endswith(comum.VIDEOS + comum.IMAGENS)]
         if len(validos) < len(caminhos):
-            self.avisos.add_toast(Adw.Toast(title="Só arquivos de vídeo podem ser adicionados"))
-        existentes = listar_videos(self.config)
+            self.avisos.add_toast(Adw.Toast(title="Só dá para adicionar vídeos e imagens JPG, PNG ou WebP"))
+        existentes = listar_papeis(self.config)
         novos = [c for c in dict.fromkeys(validos) if c not in existentes]
         if novos:
             self._gravar(extras=self.config["extras"] + novos)
             self._recarregar()
-            if not self.config["video"]:
+            if not self.config["papel"]:
                 self._usar(novos[0])
 
     def _menu_do_cartao(self, _gesto, _n, x, y, cartao):
@@ -363,10 +398,10 @@ class Janela(Adw.ApplicationWindow):
             botao.connect("clicked", lambda *_: (menu.popdown(), acao()))
             caixa.append(botao)
 
-        item("Usar este vídeo", lambda: self._usar(cartao.video))
-        item("Mostrar na pasta", lambda: self._mostrar_na_pasta(cartao.video))
-        if cartao.video in self.config["extras"]:
-            item("Tirar da lista", lambda: self._tirar(cartao.video))
+        item("Usar como papel de parede", lambda: self._usar(cartao.papel))
+        item("Mostrar na pasta", lambda: self._mostrar_na_pasta(cartao.papel))
+        if cartao.papel in self.config["extras"]:
+            item("Tirar da lista", lambda: self._tirar(cartao.papel))
         area = Gdk.Rectangle()
         area.x, area.y, area.width, area.height = int(x), int(y), 1, 1
         menu.set_pointing_to(area)
@@ -374,13 +409,13 @@ class Janela(Adw.ApplicationWindow):
         menu.connect("closed", lambda m: GLib.idle_add(m.unparent))
         menu.popup()
 
-    def _mostrar_na_pasta(self, video):
-        Gtk.FileLauncher.new(Gio.File.new_for_path(video)).open_containing_folder(self, None, None)
+    def _mostrar_na_pasta(self, papel):
+        Gtk.FileLauncher.new(Gio.File.new_for_path(papel)).open_containing_folder(self, None, None)
 
-    def _tirar(self, video):
-        self._gravar(extras=[v for v in self.config["extras"] if v != video])
+    def _tirar(self, papel):
+        self._gravar(extras=[v for v in self.config["extras"] if v != papel])
         self._recarregar()
-        self.avisos.add_toast(Adw.Toast(title="Vídeo tirado da lista. O arquivo continua no lugar"))
+        self.avisos.add_toast(Adw.Toast(title="Tirado da lista. O arquivo continua no lugar"))
 
     # --- ajustes ---
 
@@ -452,7 +487,7 @@ class Janela(Adw.ApplicationWindow):
     def _sobre(self):
         janela = Adw.AboutDialog(
             application_name="Miragem", application_icon=comum.APP_ID, version=VERSAO,
-            comments="Papel de parede em vídeo, leve, para Linux.\n\n"
+            comments="Papéis de parede em vídeo e em imagem, num lugar só, gastando pouco.\n\n"
             "O Miragem nasceu do Hidamari, de Jeff Shee e colaboradores.",
             website=MIRAGEM, issue_url=MIRAGEM + "/issues",
             license_type=Gtk.License.GPL_3_0,

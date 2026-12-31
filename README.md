@@ -21,7 +21,9 @@
 
 O Miragem começou com o [Hidamari](https://github.com/jeffshee/hidamari), que mostrou como é bom ter um vídeo como papel de parede no Linux. Este fork nasceu do uso dele num computador com 8 GB de memória, e de gostar da ideia.
 
-Naquele computador, com aquele monitor e aquela placa de vídeo, apareceu um caso específico: cada vez que o monitor era religado, o vídeo começava de novo sem encerrar o anterior. Investigar isso levou à vontade de experimentar outro caminho, com um reprodutor menor e pensado para máquinas com pouca memória. No meio do trabalho, o projeto virou também uma central para papéis de parede live e estáticos.
+Tudo começou com o alto consumo de memória. O computador passou a desligar sozinho, e a busca pela causa mostrou o papel de parede ocupando cerca de 5 dos 8 GB, depois de horas aberto. Não dá para afirmar que os desligamentos vinham daí, mas a memória era um problema claro para resolver.
+
+Era um caso específico daquele computador, com aquele monitor e aquela placa de vídeo: cada vez que o monitor era religado, o vídeo começava de novo sem encerrar o anterior. Investigar isso levou à vontade de experimentar outro caminho, com um reprodutor menor e pensado para máquinas com pouca memória. No meio do trabalho, o projeto virou também uma central para papéis de parede live e estáticos.
 
 ### Objetivos
 

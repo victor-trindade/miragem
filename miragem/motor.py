@@ -3,7 +3,7 @@
 
 Regras que o mantêm leve:
 - um monitor tem no máximo uma Tela, e a Tela some junto com o monitor;
-- só com imagens, aplica o fundo e termina;
+- só com imagens, aplica o fundo e termina, ou deixa só o ícone da bandeja;
 - mudo não abre conexão de som nenhuma;
 - coberto por janela maximizada ou com a tela bloqueada, pausa e depois solta a memória.
 """
@@ -25,6 +25,7 @@ gi.require_version("Wnck", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gst, Gtk, Wnck  # noqa: F401
 
 from miragem import comum
+from miragem.bandeja import Bandeja, virar
 
 log = logging.getLogger("miragem")
 
@@ -510,7 +511,8 @@ class Motor:
         self.telas = {}
         self.bloqueada = False
         self.espera_monitores = 0
-        self.espera_config = 0
+        self.pausado = False
+        self.bandeja = None
         self.fundo = Fundo()
         self.copias = CopiasLeves(self._conferir_monitores)
         self.janelas = Janelas(self.atualizar_reproducao)
@@ -519,12 +521,7 @@ class Motor:
         tela.connect("monitors-changed", self._monitores_mudaram)
         tela.connect("size-changed", self._monitores_mudaram)
 
-        os.makedirs(comum.DIR_CONFIG, exist_ok=True)
-        self.vigia = Gio.File.new_for_path(comum.DIR_CONFIG).monitor_directory(
-            Gio.FileMonitorFlags.WATCH_MOVES, None
-        )
-        self.vigia.connect("changed", self._config_mudou)
-
+        self.vigia = comum.vigiar_config(self._reler_config)
         self.barramento = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         for nome in ("org.gnome.ScreenSaver", "org.cinnamon.ScreenSaver", "org.freedesktop.ScreenSaver"):
             self.barramento.signal_subscribe(
@@ -537,6 +534,7 @@ class Motor:
             self.sair(devolver_fundo=True)
             return
         self._conferir_monitores()
+        self._conferir_bandeja()
         if self.config["quadro_no_fundo"] or comum.eh_imagem(self.config["papel"]):
             self.fundo.usar(self.config["papel"], self.config["ajuste"])
         else:
@@ -578,6 +576,20 @@ class Motor:
             )
         self.atualizar_reproducao()
 
+    def _conferir_bandeja(self):
+        if self.config["bandeja"] and not self.dispensavel():
+            if self.bandeja is None:
+                self.bandeja = Bandeja(self.barramento, lambda: self.pausado, self.alternar_pausa)
+            else:
+                self.bandeja.atualizar()
+        elif self.bandeja:
+            self.bandeja.remover()
+            self.bandeja = None
+
+    def alternar_pausa(self):
+        self.pausado = not self.pausado
+        self.atualizar_reproducao()
+
     def _tipo_de_tela(self, conector):
         """Classe da tela do monitor, ou None se o fundo do sistema já basta."""
         if conector not in self.monitores:
@@ -598,7 +610,7 @@ class Motor:
         for conector, tela in self.telas.items():
             area, escala, _principal = self.monitores[conector]
             coberta = self.config["pausar_maximizado"] and self.janelas.cobre(area, escala)
-            if self.bloqueada or coberta:
+            if self.bloqueada or self.pausado or coberta:
                 tela.pausar()
             else:
                 tela.tocar()
@@ -614,21 +626,13 @@ class Motor:
         self._conferir_monitores()
         return GLib.SOURCE_REMOVE
 
-    def _config_mudou(self, _vigia, arquivo, outro, _evento):
-        if comum.CONFIG not in (arquivo.get_path(), outro.get_path() if outro else None):
-            return
-        if not self.espera_config:
-            self.espera_config = GLib.timeout_add(150, self._reler_config)
-
     def _reler_config(self):
-        self.espera_config = 0
         nova = comum.ler_config()
         if nova != self.config:
             self.config = nova
             self.aplicar()
             if nova["ativo"] and self.dispensavel():
                 self.sair()
-        return GLib.SOURCE_REMOVE
 
     def _bloqueio(self, _con, _de, _obj, _interface, _sinal, dados):
         self.bloqueada = bool(dados.unpack()[0])
@@ -639,6 +643,9 @@ class Motor:
             tela.destruir()
         self.telas.clear()
         self.copias.parar()
+        if self.bandeja:
+            self.bandeja.remover()
+            self.bandeja = None
         if devolver_fundo:
             self.fundo.devolver()
         Gtk.main_quit()
@@ -652,11 +659,7 @@ def main():
         sys.exit("miragem: sem acesso à tela")
     # Um motor por sessão. O nome também é como a janela sabe que ele está no ar.
     con = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-    resposta = con.call_sync(
-        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
-        GLib.Variant("(su)", (comum.MOTOR_ID, 4)), None, Gio.DBusCallFlags.NONE, -1, None,
-    )
-    if resposta.unpack()[0] != 1:
+    if not comum.pedir_nome(con, comum.MOTOR_ID):
         log.info("já está rodando")
         return
     Gst.init(None)
@@ -668,6 +671,8 @@ def main():
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sinal, motor.sair)
     if not motor.dispensavel():
         Gtk.main()
+    if motor.config["ativo"] and motor.config["bandeja"] and motor.dispensavel():
+        virar("bandeja")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,8 @@
 
 - Toca um vídeo (live) ou mostra uma imagem (estático) atrás das janelas e dos ícones.
 - Reúne tudo numa biblioteca, com abas para ver só os live ou só os estáticos.
-- Com imagem, aplica o papel de parede e fecha: nada fica rodando.
+- Com imagem, aplica o papel de parede e fecha o reprodutor: só o ícone da bandeja fica aberto.
+- Tem um ícone na bandeja para abrir, pausar, trocar e desligar. Dá para esconder nos ajustes.
 - Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
 - Encaixa na tela de três jeitos: preencher (corta a sobra), ajustar à tela (mostra inteiro, com barras) ou esticar.
 - Aceita um papel de parede diferente em cada monitor.
@@ -23,7 +24,8 @@ Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por se
 | Situação | Memória | Processador |
 |---|---|---|
 | Miragem tocando, modo leve | 92 MB | 25% |
-| Miragem com imagem | 0 | 0% |
+| Miragem com imagem, só o ícone na bandeja | 10 MB | perto de 0% |
+| Miragem com imagem, sem o ícone | 0 | 0% |
 | Miragem com a tela bloqueada | 44 MB | perto de 0% |
 | Hidamari 3.7 recém-aberto | cerca de 407 MB | 17% |
 | Hidamari 3.7 depois de 7 horas, com 21 reprodutores acumulados | cerca de 5 GB | 632% |
@@ -53,6 +55,7 @@ Fechar a janela não para o papel de parede. Para parar, desligue a chave no can
 
 ## Limites
 
+- No GNOME, o ícone da bandeja precisa da extensão AppIndicator, que já vem no Ubuntu.
 - Testado só no GNOME em X11. No Wayland, roda pelo XWayland e não foi testado.
 - Sem Xv nem OpenGL, a opção Esticar mostra barras no vídeo.
 - Não toca páginas da web nem vídeos de streaming, que o Hidamari toca.
@@ -70,7 +73,7 @@ Mudanças feitas a partir de 31 de dezembro de 2026:
 - papéis de parede estáticos na mesma biblioteca;
 - modo leve, repouso com a tela coberta ou bloqueada e pausa por monitor;
 - interface refeita em GTK 4 e libadwaita;
-- remoção das páginas da web, do streaming, do ícone na bandeja e do pacote Flatpak;
+- remoção das páginas da web, do streaming e do pacote Flatpak;
 - nome e logo novos.
 
 ## Licença

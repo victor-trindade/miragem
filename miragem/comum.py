@@ -8,10 +8,15 @@ import subprocess
 import sys
 import tempfile
 
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 
 APP_ID = "app.miragem.Miragem"
 MOTOR_ID = "app.miragem.Motor"
+BANDEJA_ID = "app.miragem.Bandeja"
+AMBIENTE_MOTOR = {"GDK_BACKEND": "x11", "MALLOC_ARENA_MAX": "2"}
+
+DADOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dados")
+ICONES = os.path.join(DADOS, "icones")
 
 DIR_CONFIG = os.path.join(GLib.get_user_config_dir(), "miragem")
 DIR_DADOS = os.path.join(GLib.get_user_data_dir(), "miragem")
@@ -44,6 +49,7 @@ PADRAO = {
     "pausar_maximizado": True,
     "quadro_no_fundo": True,
     "ajuste": "preencher",  # preencher (corta a sobra), inteiro (com barras) ou esticar
+    "bandeja": True,
     "modo_leve": True,  # toca uma cópia de até 30 quadros por segundo
 }
 
@@ -99,6 +105,23 @@ def eh_imagem(caminho):
     return caminho.lower().endswith(IMAGENS)
 
 
+def nome_do_arquivo(caminho):
+    return os.path.splitext(os.path.basename(caminho))[0].replace("_", " ")
+
+
+def listar_papeis(config):
+    achados = []
+    for pasta in PASTAS:
+        if os.path.isdir(pasta):
+            achados += [
+                os.path.join(pasta, n)
+                for n in sorted(os.listdir(pasta), key=str.lower)
+                if n.lower().endswith(VIDEOS + IMAGENS)
+            ]
+    achados += [v for v in config["extras"] if v not in achados and os.path.isfile(v)]
+    return achados
+
+
 def papel_do_monitor(config, conector):
     escolhido = config["monitores"].get(conector)
     return escolhido if escolhido and os.path.isfile(escolhido) else config["papel"]
@@ -123,6 +146,38 @@ def caminho_leve(video, largura, altura):
     return marca and os.path.join(DIR_CACHE, "leve", marca + ".mkv")
 
 
+def pedir_nome(conexao, nome):
+    """Falso se outro processo já tem o nome no D-Bus; não entra na fila."""
+    resposta = conexao.call_sync(
+        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+        GLib.Variant("(su)", (nome, 4)), None, Gio.DBusCallFlags.NONE, -1, None,
+    )
+    return resposta.unpack()[0] == 1
+
+
+def vigiar_config(ao_mudar):
+    """Chama ao_mudar quando a configuração é gravada. Guarde o retorno."""
+    os.makedirs(DIR_CONFIG, exist_ok=True)
+    vigia = Gio.File.new_for_path(DIR_CONFIG).monitor_directory(
+        Gio.FileMonitorFlags.WATCH_MOVES, None
+    )
+    espera = 0
+
+    def avisar():
+        nonlocal espera
+        espera = 0
+        ao_mudar()
+        return GLib.SOURCE_REMOVE
+
+    def mudou(_vigia, arquivo, outro, _evento):
+        nonlocal espera
+        if CONFIG in (arquivo.get_path(), outro.get_path() if outro else None) and not espera:
+            espera = GLib.timeout_add(150, avisar)
+
+    vigia.connect("changed", mudou)
+    return vigia
+
+
 def comando(modulo, *args):
     return [sys.executable, "-m", f"miragem.{modulo}", *args]
 
@@ -133,5 +188,5 @@ def iniciar_motor():
         start_new_session=True,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
-        env={**os.environ, "GDK_BACKEND": "x11", "MALLOC_ARENA_MAX": "2"},
+        env={**os.environ, **AMBIENTE_MOTOR},
     )

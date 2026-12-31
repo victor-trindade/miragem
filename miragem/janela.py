@@ -17,26 +17,8 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 
 from miragem import VERSAO, comum
 
-DADOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dados")
 HIDAMARI = "https://github.com/jeffshee/hidamari"
 MIRAGEM = "https://github.com/victor-trindade/miragem"
-
-
-def nome_do_arquivo(caminho):
-    return os.path.splitext(os.path.basename(caminho))[0]
-
-
-def listar_papeis(config):
-    achados = []
-    for pasta in comum.PASTAS:
-        if os.path.isdir(pasta):
-            achados += [
-                os.path.join(pasta, n)
-                for n in sorted(os.listdir(pasta), key=str.lower)
-                if n.lower().endswith(comum.VIDEOS + comum.IMAGENS)
-            ]
-    achados += [v for v in config["extras"] if v not in achados and os.path.isfile(v)]
-    return achados
 
 
 def autostart_ligado():
@@ -87,12 +69,12 @@ class Cartao(Gtk.Box):
         camada.add_overlay(self.aviso)
         self.append(camada)
         rotulo = Gtk.Label(
-            label=nome_do_arquivo(papel), ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=22,
+            label=comum.nome_do_arquivo(papel), ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=22,
             margin_bottom=3, margin_start=4, margin_end=4,
         )
         rotulo.add_css_class("nome")
         self.append(rotulo)
-        self.set_tooltip_text(nome_do_arquivo(papel))
+        self.set_tooltip_text(comum.nome_do_arquivo(papel))
 
     def marcar(self, escolhido):
         self.selo.set_visible(escolhido)
@@ -107,16 +89,24 @@ class Janela(Adw.ApplicationWindow):
         self.cartoes = []
         self.monitor = None  # None: todos
         self.fila = ThreadPoolExecutor(max_workers=2)
-        self.pid_motor = None
+        self.pid_motor = self.pid_bandeja = None
         self.pendente = False
         self.filtro = None
         self._montar()
         self._recarregar()
 
-        self.vigia = Gio.bus_watch_name(
-            Gio.BusType.SESSION, comum.MOTOR_ID, Gio.BusNameWatcherFlags.NONE,
-            self._motor_no_ar, self._motor_saiu,
-        )
+        self.vigias = [
+            Gio.bus_watch_name(
+                Gio.BusType.SESSION, comum.MOTOR_ID, Gio.BusNameWatcherFlags.NONE,
+                self._motor_no_ar, self._motor_saiu,
+            ),
+            Gio.bus_watch_name(
+                Gio.BusType.SESSION, comum.BANDEJA_ID, Gio.BusNameWatcherFlags.NONE,
+                self._bandeja_no_ar, self._bandeja_saiu,
+            ),
+        ]
+        # O menu da bandeja também muda a configuração.
+        self.vigia_config = comum.vigiar_config(self._config_por_fora)
         self.relogio = GLib.timeout_add_seconds(3, self._mostrar_consumo)
         self.connect("close-request", self._fechar)
         if self.config["ativo"] and self.config["papel"]:
@@ -227,7 +217,7 @@ class Janela(Adw.ApplicationWindow):
     def _recarregar(self):
         self.grade.remove_all()
         self.cartoes = []
-        for papel in listar_papeis(self.config):
+        for papel in comum.listar_papeis(self.config):
             cartao = Cartao(papel)
             clique = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
             clique.connect("pressed", self._menu_do_cartao, cartao)
@@ -282,7 +272,7 @@ class Janela(Adw.ApplicationWindow):
         existe = bool(atual) and os.path.isfile(atual)
         self.destaque.set_visible(existe)
         if existe:
-            self.titulo.set_label(nome_do_arquivo(atual))
+            self.titulo.set_label(comum.nome_do_arquivo(atual))
             imagem = comum.caminho_imagem(comum.DIR_CACHE, atual)
             if imagem and os.path.exists(imagem):
                 self.capa.set_filename(imagem)
@@ -292,7 +282,7 @@ class Janela(Adw.ApplicationWindow):
         if not self.config["ativo"]:
             texto = "Desligado"
         elif comum.eh_imagem(self._atual()):
-            texto = "Papel de parede estático, sem gastar memória"
+            texto = "Papel de parede estático"
         elif self.pid_motor is None:
             texto = "Iniciando"
         elif self.config["pausar_maximizado"]:
@@ -301,15 +291,34 @@ class Janela(Adw.ApplicationWindow):
             texto = "No ar"
         self.estado.set_label(texto)
 
-    def _motor_no_ar(self, conexao, _nome, dono):
+    @staticmethod
+    def _pid(conexao, dono):
         resposta = conexao.call_sync(
             "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
             "GetConnectionUnixProcessID", GLib.Variant("(s)", (dono,)), None,
             Gio.DBusCallFlags.NONE, -1, None,
         )
-        self.pid_motor = resposta.unpack()[0]
+        return resposta.unpack()[0]
+
+    def _motor_no_ar(self, conexao, _nome, dono):
+        self.pid_motor = self._pid(conexao, dono)
         self._mostrar_estado()
         self._mostrar_consumo()
+
+    def _bandeja_no_ar(self, conexao, _nome, dono):
+        self.pid_bandeja = self._pid(conexao, dono)
+        self._mostrar_consumo()
+
+    def _bandeja_saiu(self, *_):
+        self.pid_bandeja = None
+        self._mostrar_consumo()
+
+    def _config_por_fora(self):
+        nova = comum.ler_config()
+        if nova != self.config:
+            self.config = nova
+            self.chave.set_active(nova["ativo"])
+            self._refletir()
 
     def _motor_saiu(self, *_):
         self.pid_motor = None
@@ -322,11 +331,13 @@ class Janela(Adw.ApplicationWindow):
 
     def _mostrar_consumo(self):
         texto = "O Miragem não está usando memória agora"
-        if self.pid_motor:
+        pid = self.pid_motor or self.pid_bandeja
+        if pid:
             try:
-                with open(f"/proc/{self.pid_motor}/smaps_rollup", encoding="ascii") as f:
+                with open(f"/proc/{pid}/smaps_rollup", encoding="ascii") as f:
                     pss = next(int(linha.split()[1]) for linha in f if linha.startswith("Pss:"))
-                texto = f"O papel de parede está usando {pss / 1024:.0f} MB de memória"
+                nome = "papel de parede" if self.pid_motor else "ícone da bandeja"
+                texto = f"O {nome} está usando {pss / 1024:.0f} MB de memória"
             except (OSError, StopIteration):
                 pass
         self.consumo.set_label(texto)
@@ -379,7 +390,7 @@ class Janela(Adw.ApplicationWindow):
         validos = [c for c in caminhos if c and c.lower().endswith(comum.VIDEOS + comum.IMAGENS)]
         if len(validos) < len(caminhos):
             self.avisos.add_toast(Adw.Toast(title="Só dá para adicionar vídeos e imagens JPG, PNG ou WebP"))
-        existentes = listar_papeis(self.config)
+        existentes = comum.listar_papeis(self.config)
         novos = [c for c in dict.fromkeys(validos) if c not in existentes]
         if novos:
             self._gravar(extras=self.config["extras"] + novos)
@@ -480,6 +491,8 @@ class Janela(Adw.ApplicationWindow):
         sistema = Adw.PreferencesGroup(title="Sistema")
         chave(sistema, "Abrir com o computador", "Só o papel de parede, sem esta janela",
               autostart_ligado(), ligar_autostart)
+        opcao(sistema, "bandeja", "Ícone na bandeja",
+              "Menu rápido na barra do sistema para abrir, pausar, trocar e desligar")
         opcao(sistema, "quadro_no_fundo", "Combinar o fundo parado",
               "Usa o primeiro quadro do vídeo como imagem de fundo. Ao desligar, a sua imagem volta")
 
@@ -520,7 +533,9 @@ class Janela(Adw.ApplicationWindow):
 
     def _fechar(self, *_):
         GLib.source_remove(self.relogio)
-        Gio.bus_unwatch_name(self.vigia)
+        for vigia in self.vigias:
+            Gio.bus_unwatch_name(vigia)
+        self.vigia_config.cancel()
         self.fila.shutdown(wait=False, cancel_futures=True)
         return False
 
@@ -532,12 +547,12 @@ class Aplicativo(Adw.Application):
     def do_startup(self):
         Adw.Application.do_startup(self)
         estilo = Gtk.CssProvider()
-        estilo.load_from_path(os.path.join(DADOS, "estilo.css"))
+        estilo.load_from_path(os.path.join(comum.DADOS, "estilo.css"))
         tela = Gdk.Display.get_default()
         Gtk.StyleContext.add_provider_for_display(
             tela, estilo, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
-        Gtk.IconTheme.get_for_display(tela).add_search_path(os.path.join(DADOS, "icones"))
+        Gtk.IconTheme.get_for_display(tela).add_search_path(comum.ICONES)
         for nome, teclas, acao in (
             ("fechar", ["<Control>w", "<Control>q"], self.quit),
             ("adicionar", ["<Control>o"], lambda: self.get_active_window()._escolher_arquivos()),

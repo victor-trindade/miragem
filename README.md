@@ -19,25 +19,27 @@
 
 ## Por que ele existe
 
-O Miragem começou com o [Hidamari](https://github.com/jeffshee/hidamari), que mostrou como é bom ter um vídeo como papel de parede no Linux. Este fork nasceu do uso dele num computador com 8 GB de memória, e de gostar da ideia.
+O [Hidamari](https://github.com/jeffshee/hidamari) é a base e a inspiração deste projeto. O fork começou por causa do alto consumo de RAM em um computador específico (8 GB, NVIDIA, GNOME em X11): cerca de 5 GB depois de horas de uso. O mesmo computador também vinha desligando sozinho, sem relação confirmada com isso.
 
-Tudo começou com o alto consumo de memória. O computador vinha desligando sozinho e, numa verificação do que estava aberto, o papel de parede ocupava cerca de 5 dos 8 GB, depois de horas ligado. Nada indica que os desligamentos vinham daí, mas a memória era um problema claro para resolver.
-
-Era um caso específico daquele computador, com aquele monitor e aquela placa de vídeo: cada vez que o monitor era religado, o vídeo começava de novo sem encerrar o anterior. Investigar isso levou à vontade de experimentar outro caminho, com um reprodutor menor e pensado para máquinas com pouca memória. No meio do trabalho, o projeto virou também uma central para papéis de parede live e estáticos.
+- **Causa do consumo:** nesse computador, cada religada do monitor criava um reprodutor novo sem encerrar o anterior.
+- **Solução:** um motor único em GStreamer, com um reprodutor por monitor e liberação do pipeline quando o vídeo não está visível.
 
 ### Objetivos
 
-- **Gastar pouco.** Um vídeo por monitor, num processo só.
-- **Trabalhar só quando aparece.** Se uma janela cobre o papel de parede, o vídeo para e sai da memória.
-- **Não ocupar o som à toa.** Papel de parede sem som não abre conexão de áudio.
-- **Ficar num lugar só.** Vídeos e imagens na mesma biblioteca, com uma janela simples.
+- Uso de memória estável, mesmo ao religar monitores.
+- Processador perto de 0% com a tela coberta ou bloqueada.
+- Nenhuma conexão de áudio quando o som está desligado.
+- Vídeos e imagens na mesma biblioteca.
 
-### Obstáculos no caminho
+### Problemas resolvidos no desenvolvimento
 
-- **Religar o monitor.** O reprodutor antigo precisa fechar antes de o novo abrir. O teste [`testes/teste_monitores.py`](testes/teste_monitores.py) repete isso 21 vezes e confere que tudo volta ao mesmo tamanho.
-- **A memória que não voltava.** Nas primeiras versões do Miragem, ela crescia um pouco a cada religada, porque o sistema guardava pedaços soltos para cada tarefa. Limitar essas reservas segurou o crescimento.
-- **O processador.** Sem a ajuda da placa de vídeo, tocar 1080p a 60 quadros por segundo pesa. O modo leve cria uma cópia mais fácil de tocar, com até 30 quadros.
-- **As barras nas laterais.** O monitor informava um tamanho físico errado, e o Miragem desenhava o vídeo com 1800 dos 1920 pixels de largura. Ele passou a ignorar essa medida, e daí saíram as opções de encaixe na tela.
+| Problema | Solução |
+|---|---|
+| Reprodutores acumulados ao religar o monitor | O anterior é encerrado antes de criar outro. Teste com 21 ciclos em [`teste_monitores.py`](testes/teste_monitores.py) |
+| Memória crescendo a cada ciclo, por fragmentação do `malloc` entre threads | `MALLOC_ARENA_MAX=2` |
+| `xvimagesink` recriando um quadro compartilhado a cada imagem | `direct-rendering=false` no decodificador |
+| Custo de decodificar 1080p a 60 qps no processador | Modo leve: cópia em H.264 com até 30 qps, `fastdecode` e sem quadros B |
+| Barras laterais, por causa do tamanho físico errado informado pelo monitor | `pixel-aspect-ratio=1/1` no sink e corte calculado pelo Miragem |
 
 ## Miragem ou Hidamari?
 

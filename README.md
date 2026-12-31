@@ -19,23 +19,30 @@
 
 ## Por que ele existe
 
-O Miragem nasceu de um problema de verdade. Num dia comum, os áudios e vídeos do navegador pararam de tocar: ficavam presos em 0:00. O navegador não tinha culpa. O Hidamari, que tocava o papel de parede, estava com 21 cópias do mesmo vídeo rodando ao mesmo tempo. Elas ocupavam cerca de 5 GB de memória e 60 das 64 conexões que o sistema de som aceita, e não sobrava lugar para mais ninguém tocar.
+O Miragem começou com o [Hidamari](https://github.com/jeffshee/hidamari), que mostrou como é bom ter um vídeo como papel de parede no Linux. Este fork nasceu do uso dele num computador com 8 GB de memória, e de gostar da ideia.
 
-A ideia do Hidamari é ótima, e deixar de usar papel de parede em vídeo não era a solução. Daí veio o fork: a mesma ideia, refeita para caber num computador com 8 GB de memória. No caminho, ele virou também uma central para papéis de parede live e estáticos.
+Naquele computador, com aquele monitor e aquela placa de vídeo, apareceu um caso específico: cada vez que o monitor era religado, o vídeo começava de novo sem encerrar o anterior. Investigar isso levou à vontade de experimentar outro caminho, com um reprodutor menor e pensado para máquinas com pouca memória. No meio do trabalho, o projeto virou também uma central para papéis de parede live e estáticos.
 
 ### Objetivos
 
-- **Não acumular nada.** Um vídeo por monitor, não importa quantas vezes o monitor desligue e ligue.
-- **Gastar só quando aparece.** Se uma janela cobre o papel de parede, o vídeo para e sai da memória.
-- **Não disputar o som.** Papel de parede sem som não abre conexão de áudio.
+- **Gastar pouco.** Um vídeo por monitor, num processo só.
+- **Trabalhar só quando aparece.** Se uma janela cobre o papel de parede, o vídeo para e sai da memória.
+- **Não ocupar o som à toa.** Papel de parede sem som não abre conexão de áudio.
 - **Ficar num lugar só.** Vídeos e imagens na mesma biblioteca, com uma janela simples.
 
 ### Obstáculos no caminho
 
-- **As cópias do vídeo.** Cada vez que o monitor era detectado de novo, nascia um reprodutor e o antigo continuava vivo. O Miragem fecha o antigo antes de abrir outro, e um teste repete isso 21 vezes.
-- **A memória que não voltava.** Mesmo sem cópias sobrando, ela crescia um pouco a cada religada, porque o sistema guardava pedaços soltos para cada tarefa. Limitar essas reservas segurou o crescimento.
+- **Religar o monitor.** O reprodutor antigo precisa fechar antes de o novo abrir. O teste [`testes/teste_monitores.py`](testes/teste_monitores.py) repete isso 21 vezes e confere que tudo volta ao mesmo tamanho.
+- **A memória que não voltava.** Nas primeiras versões do Miragem, ela crescia um pouco a cada religada, porque o sistema guardava pedaços soltos para cada tarefa. Limitar essas reservas segurou o crescimento.
 - **O processador.** Sem a ajuda da placa de vídeo, tocar 1080p a 60 quadros por segundo pesa. O modo leve cria uma cópia mais fácil de tocar, com até 30 quadros.
-- **As barras nas laterais.** O monitor informava um tamanho físico errado, e o vídeo era desenhado com 1800 dos 1920 pixels de largura. O Miragem passou a ignorar essa medida, e daí saíram as opções de encaixe na tela.
+- **As barras nas laterais.** O monitor informava um tamanho físico errado, e o Miragem desenhava o vídeo com 1800 dos 1920 pixels de largura. Ele passou a ignorar essa medida, e daí saíram as opções de encaixe na tela.
+
+## Miragem ou Hidamari?
+
+Os dois são livres, e a escolha depende do que você precisa.
+
+- **Escolha o Hidamari** se você quer páginas da web ou vídeos de streaming no papel de parede, prefere instalar por Flatpak, ou quer que a placa de vídeo faça o trabalho sem configurar nada. É também um projeto mais antigo e usado por mais gente.
+- **Escolha o Miragem** se o seu computador tem pouca memória, ou se você quer vídeos e imagens na mesma biblioteca.
 
 ## Quanto ele gasta
 
@@ -47,12 +54,8 @@ Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por se
 | Miragem com imagem, só o ícone na bandeja | 10 MB | perto de 0% |
 | Miragem com imagem, sem o ícone | 0 | 0% |
 | Miragem com o vídeo em repouso, atrás de uma janela maximizada | cerca de 60 MB | perto de 0% |
-| Hidamari 3.7 recém-aberto | cerca de 407 MB | 17% |
-| Hidamari 3.7 depois de 7 horas, com 21 reprodutores acumulados | cerca de 5 GB | 632% |
 
-O Hidamari recém-aberto usa menos processador nesse computador porque o pacote Flatpak dele decodifica o vídeo na placa de vídeo. O Miragem decodifica no processador, a menos que o GStreamer do sistema tenha um decodificador da placa instalado.
-
-A última linha vem de uma falha: a cada vez que o monitor era detectado de novo, um reprodutor novo era criado e o antigo continuava rodando. O teste [`testes/teste_monitores.py`](testes/teste_monitores.py) repete essa situação 21 vezes e confere que o Miragem volta ao mesmo número de reprodutores e fios. Desligar e ligar um monitor de verdade três vezes também terminou com um reprodutor só.
+O Miragem decodifica o vídeo no processador, a menos que o GStreamer do sistema tenha um decodificador da placa de vídeo instalado. O Hidamari em Flatpak já usa a placa: neste mesmo computador, ele gastou menos processador tocando (17%) e mais memória (cerca de 407 MB).
 
 ## Instalar
 
@@ -97,14 +100,16 @@ Fechar a janela não para o papel de parede. Para parar, desligue a chave no can
 
 ## Créditos
 
-O Miragem é um fork do [Hidamari](https://github.com/jeffshee/hidamari), criado por [Jeff Shee](https://github.com/jeffshee) e [colaboradores](https://github.com/jeffshee/hidamari/graphs/contributors). A ideia, o modo de ficar atrás das janelas e várias soluções vieram de lá, e o histórico do projeto original está preservado neste repositório. Se você precisa de páginas da web ou de streaming no papel de parede, use o Hidamari.
+O Miragem é um fork do [Hidamari](https://github.com/jeffshee/hidamari), criado por [Jeff Shee](https://github.com/jeffshee) e [colaboradores](https://github.com/jeffshee/hidamari/graphs/contributors). A ideia, o modo de ficar atrás das janelas e várias soluções vieram de lá, e o histórico do projeto original está preservado neste repositório.
+
+Obrigado a quem fez e mantém o Hidamari. Se você gosta do Miragem, deixe também uma estrela lá.
 
 ### O que mudou em relação ao Hidamari 3.7
 
 Mudanças feitas a partir de 31 de dezembro de 2026:
 
 - reprodutor refeito em GStreamer, no lugar do VLC, num processo só;
-- correção do acúmulo de reprodutores, memória e conexões de som quando o monitor é detectado de novo;
+- outro modo de tratar monitores ligados e desligados com o programa aberto;
 - papéis de parede estáticos na mesma biblioteca;
 - modo leve, repouso com a tela coberta ou bloqueada e pausa por monitor;
 - ícone na bandeja refeito, sem processo separado enquanto há vídeo;

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Liga e desliga um segundo monitor 21 vezes: era o que fazia o Hidamari acumular reprodutores.
+"""Liga e desliga um segundo monitor 21 vezes e confere que nada se acumula.
 
 Uso, numa sessão X11 (de preferência virtual): python3 testes/teste_monitores.py VIDEO
 """

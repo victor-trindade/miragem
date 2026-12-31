@@ -23,16 +23,16 @@ Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por se
 
 | Situação | Memória | Processador |
 |---|---|---|
-| Miragem tocando, modo leve | 92 MB | 25% |
+| Miragem tocando, modo leve | 80 a 92 MB | 25% |
 | Miragem com imagem, só o ícone na bandeja | 10 MB | perto de 0% |
 | Miragem com imagem, sem o ícone | 0 | 0% |
-| Miragem com a tela bloqueada | 44 MB | perto de 0% |
+| Miragem com o vídeo em repouso, atrás de uma janela maximizada | cerca de 60 MB | perto de 0% |
 | Hidamari 3.7 recém-aberto | cerca de 407 MB | 17% |
 | Hidamari 3.7 depois de 7 horas, com 21 reprodutores acumulados | cerca de 5 GB | 632% |
 
 O Hidamari recém-aberto usa menos processador nesse computador porque o pacote Flatpak dele decodifica o vídeo na placa de vídeo. O Miragem decodifica no processador, a menos que o GStreamer do sistema tenha um decodificador da placa instalado.
 
-A última linha vem de uma falha: a cada vez que o monitor era detectado de novo, um reprodutor novo era criado e o antigo continuava rodando. O teste [`testes/teste_monitores.py`](testes/teste_monitores.py) repete essa situação 21 vezes e confere que o Miragem volta ao mesmo número de reprodutores e fios.
+A última linha vem de uma falha: a cada vez que o monitor era detectado de novo, um reprodutor novo era criado e o antigo continuava rodando. O teste [`testes/teste_monitores.py`](testes/teste_monitores.py) repete essa situação 21 vezes e confere que o Miragem volta ao mesmo número de reprodutores e fios. Desligar e ligar um monitor de verdade três vezes também terminou com um reprodutor só.
 
 ## Instalar
 
@@ -49,7 +49,9 @@ A instalação vale só para o seu usuário. Para remover, rode `./desinstalar.s
 
 ## Usar
 
-Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari`, as imagens de `Imagens/Miragem` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. Nos ajustes dá para ligar o som, a abertura com o computador e o modo leve.
+Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari`, as imagens de `Imagens/Miragem` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. Nos ajustes ficam o encaixe na tela, o modo leve, a pausa, o som, a abertura com o computador e o ícone na bandeja.
+
+![Ajustes do Miragem](imagens/ajustes.png)
 
 Fechar a janela não para o papel de parede. Para parar, desligue a chave no canto superior esquerdo.
 
@@ -72,6 +74,7 @@ Mudanças feitas a partir de 31 de dezembro de 2026:
 - correção do acúmulo de reprodutores, memória e conexões de som quando o monitor é detectado de novo;
 - papéis de parede estáticos na mesma biblioteca;
 - modo leve, repouso com a tela coberta ou bloqueada e pausa por monitor;
+- ícone na bandeja refeito, sem processo separado enquanto há vídeo;
 - interface refeita em GTK 4 e libadwaita;
 - remoção das páginas da web, do streaming e do pacote Flatpak;
 - nome e logo novos.

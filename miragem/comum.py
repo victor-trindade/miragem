@@ -12,6 +12,10 @@ from gi.repository import Gio, GLib
 
 APP_ID = "app.miragem.Miragem"
 MOTOR_ID = "app.miragem.Motor"
+MOTOR_OBJETO = "/app/miragem/Motor"
+MOTOR_XML = """<node><interface name="app.miragem.Motor">
+<method name="Situacao"><arg type="s" direction="out"/><arg type="s" direction="out"/></method>
+</interface></node>"""
 BANDEJA_ID = "app.miragem.Bandeja"
 AMBIENTE_MOTOR = {"GDK_BACKEND": "x11", "MALLOC_ARENA_MAX": "2"}
 
@@ -50,7 +54,8 @@ PADRAO = {
     "quadro_no_fundo": True,
     "ajuste": "preencher",  # preencher (corta a sobra), inteiro (com barras) ou esticar
     "bandeja": True,
-    "modo_leve": True,  # toca uma cópia de até 30 quadros por segundo
+    "modo_leve": True,
+    "placa": False,  # toca uma cópia de até 30 quadros por segundo
 }
 
 

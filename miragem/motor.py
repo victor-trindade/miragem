@@ -4,11 +4,13 @@
 Regras que o mantêm leve:
 - um monitor tem no máximo uma Tela, e a Tela some junto com o monitor;
 - só com imagens, aplica o fundo e termina, ou deixa só o ícone da bandeja;
+- na placa ou no processador, a decodificação nunca traz quadros da placa para a RAM;
 - mudo não abre conexão de som nenhuma;
 - coberto por janela maximizada ou com a tela bloqueada, pausa e depois solta a memória.
 """
 
 import ctypes
+import json
 import logging
 import os
 import signal
@@ -24,14 +26,16 @@ gi.require_version("Gst", "1.0")
 gi.require_version("Wnck", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gst, Gtk, Wnck  # noqa: F401
 
-from miragem import comum
+from miragem import comum, placa
 from miragem.bandeja import Bandeja, virar
 
 log = logging.getLogger("miragem")
 
 SEM_SOM = 0x1  # playbin: só vídeo
 COM_SOM = 0x1 | 0x2 | 0x10  # vídeo, áudio e volume por software
+SEM_CONVERSAO = 0x40  # deixa o quadro na placa até a saída
 SEGUNDOS_ATE_REPOUSO = 10
+SEGUNDOS_PARA_A_PLACA = 8
 FIOS_DECODIFICADOR = 3
 LIMITE_COPIAS_LEVES = 500 * 1024 * 1024
 
@@ -52,10 +56,10 @@ def ignorar_cliques(janela):
     _cairo.cairo_region_destroy(vazia)
 
 
-def criar_saida_de_video():
+def criar_saida_de_video(nomes=("xvimagesink", "glimagesink", "ximagesink")):
     """Xv deixa a placa converter e ampliar a imagem; as outras são reserva."""
     preferida = os.environ.get("MIRAGEM_SAIDA")
-    for nome in filter(None, (preferida, "xvimagesink", "glimagesink", "ximagesink")):
+    for nome in filter(None, (preferida, *nomes)):
         saida = Gst.ElementFactory.make(nome, None)
         if saida is None:
             continue
@@ -156,6 +160,7 @@ class TelaVideo(Moldura):
 
     def __init__(self, conector):
         super().__init__(conector)
+        self.ao_repousar = lambda: None
         self.original = self.video = self.ajuste = None
         self.som = False
         self.volume = 50
@@ -164,6 +169,11 @@ class TelaVideo(Moldura):
         self.tocando = False
         self.repouso_id = 0
         self.montando = False
+        self.na_placa = False
+        self.placa_nao_aceita = False
+        self.decodificadores_da_placa = set()
+        self.espera_placa = 0
+        self.palco = None
 
         self.janela.set_app_paintable(True)
         self.janela.set_double_buffered(False)
@@ -182,6 +192,8 @@ class TelaVideo(Moldura):
             self._guardar_posicao()
         else:
             self.posicao = 0
+        if video != self.video:
+            self.placa_nao_aceita = False
         self.original, self.video, self.som, self.ajuste = original, video, som, ajuste
         self._soltar()
 
@@ -214,7 +226,16 @@ class TelaVideo(Moldura):
             self.janela.hide()
             return
         self.montando = True
-        self.saida = criar_saida_de_video()
+        self.na_placa = placa.disponivel() and not self.placa_nao_aceita
+        self.decodificadores_da_placa.clear()
+        if self.na_placa:
+            try:
+                self.saida = criar_saida_de_video(("glimagesink",))
+            except RuntimeError:
+                placa.desistir("não há saída OpenGL")
+                self.na_placa = False
+        if not self.na_placa:
+            self.saida = criar_saida_de_video()
         # Pixels quadrados. Sem isto, a saída usa o tamanho
         # físico informado pela tela, muitas vezes errado, e deixa barras nas laterais.
         if self.saida.find_property("pixel-aspect-ratio"):
@@ -222,12 +243,14 @@ class TelaVideo(Moldura):
         # Quadros atrasados são descartados em vez de acumular.
         self.saida.set_property("qos", True)
         _gstvideo.gst_video_overlay_set_window_handle(
-            hash(self.saida), self.janela.get_window().get_xid()
+            hash(self.saida), (self._criar_palco() if self.na_placa else self.janela.get_window()).get_xid()
         )
-        self.corte = Gst.ElementFactory.make("videocrop", None)
+        self.corte = None if self.na_placa else Gst.ElementFactory.make("videocrop", None)
         t = self.tocador = Gst.ElementFactory.make("playbin", None)
         t.set_property("uri", Gst.filename_to_uri(self.video))
-        t.set_property("flags", COM_SOM if self.som else SEM_SOM)
+        t.set_property(
+            "flags", (COM_SOM if self.som else SEM_SOM) | (SEM_CONVERSAO if self.na_placa else 0)
+        )
         t.set_property("volume", (self.volume / 100) ** 3)
         t.set_property("video-sink", self.saida)
         # No playbin, e não na saída: ele repassa o próprio valor para a saída.
@@ -235,12 +258,45 @@ class TelaVideo(Moldura):
         if self.corte:
             t.set_property("video-filter", self.corte)
         t.connect("deep-element-added", self._ao_criar_elemento)
+        if self.na_placa:
+            t.connect("deep-element-removed", self._ao_tirar_elemento)
+            self.espera_placa = GLib.timeout_add_seconds(SEGUNDOS_PARA_A_PLACA, self._placa_demorou)
         self.barramento = t.get_bus()
         self.barramento.add_signal_watch()
         self.barramento.connect("message", self._ao_receber)
         t.set_state(Gst.State.PAUSED)
 
+    def _criar_palco(self):
+        """Janela interna onde a placa desenha. Pode passar da borda, para cortar a sobra."""
+        atributos = Gdk.WindowAttr()
+        atributos.window_type = Gdk.WindowType.CHILD
+        atributos.wclass = Gdk.WindowWindowClass.INPUT_OUTPUT
+        atributos.width, atributos.height = self.area[2:]
+        self.palco = Gdk.Window.new(self.janela.get_window(), atributos, 0)
+        self.palco.show()
+        self.palco.get_display().sync()
+        return self.palco
+
+    def _ao_tirar_elemento(self, _tocador, _pai, elemento):
+        self.decodificadores_da_placa.discard(elemento.get_name())
+
+    def _placa_demorou(self):
+        self.espera_placa = 0
+        self._voltar_ao_processador("a placa não respondeu a tempo")
+        return GLib.SOURCE_REMOVE
+
+    def _voltar_ao_processador(self, falha=None):
+        """Com falha, a placa sai de uso; sem, ela só não aceita este vídeo."""
+        if falha:
+            placa.desistir(falha)
+        self.placa_nao_aceita = True
+        self._soltar()
+        if self.tocando:
+            self._montar()
+
     def _ao_criar_elemento(self, _tocador, _pai, elemento):
+        if self.na_placa and placa.eh_da_placa(elemento):
+            self.decodificadores_da_placa.add(elemento.get_name())
         # Cada fio do decodificador guarda quadros inteiros na memória, e dividir o
         # trabalho também custa. A cópia leve toca com um fio só.
         if elemento.find_property("max-threads"):
@@ -255,6 +311,11 @@ class TelaVideo(Moldura):
         if self.tocador is None:
             return
         if msg.type == Gst.MessageType.ASYNC_DONE and self.montando:
+            if self.na_placa and not self.decodificadores_da_placa:
+                log.info("%s: a placa não decodifica este formato", self.conector)
+                self._voltar_ao_processador()
+                return
+            self._cancelar_espera_da_placa()
             self.montando = False
             self._ajustar_corte()
             # Busca em modo segmento: a repetição emenda sem recriar nada.
@@ -269,7 +330,11 @@ class TelaVideo(Moldura):
         elif msg.type == Gst.MessageType.ERROR:
             erro, detalhe = msg.parse_error()
             log.error("%s: %s (%s)", self.conector, erro.message, detalhe)
-            self._soltar()
+            if self.na_placa:
+                self._guardar_posicao()
+                self._voltar_ao_processador("a placa falhou ao tocar o vídeo")
+            else:
+                self._soltar()
 
     def _buscar(self, opcoes, inicio):
         self.tocador.seek(
@@ -284,9 +349,13 @@ class TelaVideo(Moldura):
 
     def _ajustar_corte(self):
         """Para preencher o monitor, corta as sobras em vez de achatar a imagem."""
-        if self.tocador is None or self.corte is None or self.ajuste != "preencher":
+        if self.na_placa and self.palco:
+            self.palco.move_resize(0, 0, *self.area[2:])
+        if self.tocador is None or self.ajuste != "preencher":
             return
-        caps = self.corte.get_static_pad("sink").get_current_caps()
+        if not self.na_placa and self.corte is None:
+            return
+        caps = (self.saida if self.na_placa else self.corte).get_static_pad("sink").get_current_caps()
         if caps is None:
             return
         formato = caps.get_structure(0)
@@ -294,6 +363,13 @@ class TelaVideo(Moldura):
         ok, num, den = formato.get_fraction("pixel-aspect-ratio")
         par = num / den if ok and den else 1
         proporcao = self.area[2] / self.area[3]
+        if self.na_placa:
+            # A imagem é desenhada maior que a janela, e a sobra fica de fora.
+            largura, altura = self.area[2:]
+            nova_l = max(largura, round(altura * l * par / a))
+            nova_a = max(altura, round(largura * a / (l * par)))
+            self.palco.move_resize((largura - nova_l) // 2, (altura - nova_a) // 2, nova_l, nova_a)
+            return
         lados = topos = 0
         if l * par / a > proporcao:
             lados = int((l - a * proporcao / par) / 2) & ~1
@@ -301,6 +377,11 @@ class TelaVideo(Moldura):
             topos = int((a - l * par / proporcao) / 2) & ~1
         for nome, valor in (("left", lados), ("right", lados), ("top", topos), ("bottom", topos)):
             self.corte.set_property(nome, valor)
+
+    def _cancelar_espera_da_placa(self):
+        if self.espera_placa:
+            GLib.source_remove(self.espera_placa)
+            self.espera_placa = 0
 
     def _guardar_posicao(self):
         if self.tocador:
@@ -312,6 +393,7 @@ class TelaVideo(Moldura):
         self.repouso_id = 0
         self._guardar_posicao()
         self._soltar()
+        self.ao_repousar()
         return GLib.SOURCE_REMOVE
 
     def _cancelar_repouso(self):
@@ -322,12 +404,16 @@ class TelaVideo(Moldura):
     def _soltar(self):
         """Desfaz o reprodutor inteiro: decodificador, quadros e conexão de som."""
         self.montando = False
+        self._cancelar_espera_da_placa()
         if self.tocador is None:
             return
         self.janela.hide()
         self.barramento.remove_signal_watch()
         self.tocador.set_state(Gst.State.NULL)
         self.tocador = self.saida = self.corte = self.barramento = None
+        if self.palco:
+            self.palco.destroy()
+            self.palco = None
         _libc.malloc_trim(0)
 
 
@@ -509,9 +595,12 @@ class Motor:
     def __init__(self):
         self.config = comum.ler_config()
         self.telas = {}
-        self.bloqueada = False
         self.espera_monitores = 0
-        self.pausado = False
+        # Vem preenchido quando o motor recomeça no lugar.
+        anterior = json.loads(os.environ.pop("MIRAGEM_ESTADO", "{}"))
+        self.pausado = anterior.get("pausado", False)
+        self.bloqueada = anterior.get("bloqueada", False)
+        self.posicoes = anterior.get("posicoes", {})
         self.bandeja = None
         self.fundo = Fundo()
         self.copias = CopiasLeves(self._conferir_monitores)
@@ -527,7 +616,16 @@ class Motor:
             self.barramento.signal_subscribe(
                 None, nome, "ActiveChanged", None, None, Gio.DBusSignalFlags.NONE, self._bloqueio
             )
+        self.barramento.register_object(
+            comum.MOTOR_OBJETO, Gio.DBusNodeInfo.new_for_xml(comum.MOTOR_XML).interfaces[0],
+            self._responder, None, None,
+        )
         self.aplicar()
+
+    def _responder(self, _con, _de, _obj, _interface, _metodo, _dados, chamada):
+        videos = [t for t in self.telas.values() if isinstance(t, TelaVideo) and t.tocador]
+        onde = "" if not videos else "placa" if any(t.na_placa for t in videos) else "processador"
+        chamada.return_value(GLib.Variant("(ss)", (onde, placa.motivo())))
 
     def aplicar(self):
         if not self.config["ativo"]:
@@ -566,6 +664,11 @@ class Motor:
             tela = self.telas.get(conector)
             if tela is None:
                 tela = self.telas[conector] = tipo(conector)
+                novo = tipo is TelaVideo
+                if novo:
+                    tela.ao_repousar = self._video_repousou
+            else:
+                novo = False
             tela.posicionar(area)
             tela.configurar(
                 original,
@@ -574,7 +677,23 @@ class Motor:
                 self.config["volume"],
                 self.config["ajuste"],
             )
+            if novo:
+                video, posicao = self.posicoes.pop(conector, (None, 0))
+                if video == original:
+                    tela.posicao = posicao
         self.atualizar_reproducao()
+
+    def _video_repousou(self):
+        """O driver da placa só devolve a memória dele quando o processo recomeça."""
+        videos = {c: t for c, t in self.telas.items() if isinstance(t, TelaVideo)}
+        if placa.disponivel() and not any(t.tocador for t in videos.values()):
+            os.environ["MIRAGEM_ESTADO"] = json.dumps({
+                "pausado": self.pausado,
+                "bloqueada": self.bloqueada,
+                "posicoes": {c: (t.original, t.posicao) for c, t in videos.items()},
+            })
+            self.sair()
+            virar("motor")
 
     def _conferir_bandeja(self):
         if self.config["bandeja"] and not self.dispensavel():
@@ -629,6 +748,10 @@ class Motor:
     def _reler_config(self):
         nova = comum.ler_config()
         if nova != self.config:
+            if nova["ativo"] and nova["placa"] != self.config["placa"]:
+                # A escolha vale desde o início do GStreamer: recomeça o motor no lugar.
+                self.sair()
+                virar("motor")
             self.config = nova
             self.aplicar()
             if nova["ativo"] and self.dispensavel():
@@ -662,10 +785,14 @@ def main():
     if not comum.pedir_nome(con, comum.MOTOR_ID):
         log.info("já está rodando")
         return
-    Gst.init(None)
-    if not comum.ler_config()["ativo"]:
+    config = comum.ler_config()
+    if not config["ativo"]:
         Fundo().devolver()
         return
+    if config["placa"]:
+        placa.preparar()
+    Gst.init(None)
+    placa.iniciar(config["placa"])
     motor = Motor()
     for sinal in (signal.SIGINT, signal.SIGTERM):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sinal, motor.sair)

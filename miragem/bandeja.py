@@ -66,8 +66,7 @@ INTERFACES = Gio.DBusNodeInfo.new_for_xml("""
   </interface>
 </node>""").interfaces
 
-RAIZ, ABRIR, PAUSAR, PROXIMO, TROCAR, DESLIGAR = range(6)
-SEPARADOR = 6
+RAIZ, ABRIR, PAUSAR, PROXIMO, TROCAR, DESLIGAR, SEPARADOR, OCULTAR = range(8)
 PRIMEIRO_PAPEL = 100
 
 
@@ -154,6 +153,7 @@ class Bandeja:
                 [PRIMEIRO_PAPEL + i for i in range(len(self.papeis))],
             ),
             SEPARADOR: ({"type": "separator"}, []),
+            OCULTAR: ({"label": "Ocultar este ícone"}, []),
             DESLIGAR: ({"label": "Desligar"}, []),
         }
         if self.alternar_pausa:
@@ -166,7 +166,7 @@ class Bandeja:
                 "toggle-type": "radio",
                 "toggle-state": int(papel == config["papel"]),
             }, [])
-        ordem = [ABRIR, PAUSAR, PROXIMO, TROCAR, SEPARADOR, DESLIGAR]
+        ordem = [ABRIR, PAUSAR, PROXIMO, TROCAR, SEPARADOR, OCULTAR, DESLIGAR]
         itens[RAIZ] = ({"children-display": "submenu"}, [i for i in ordem if i in itens])
         return itens
 
@@ -224,6 +224,9 @@ class Bandeja:
             atual = comum.ler_config()["papel"]
             indice = self.papeis.index(atual) + 1 if atual in self.papeis else 0
             self._usar(self.papeis[indice % len(self.papeis)])
+        elif numero == OCULTAR:
+            # O papel de parede continua; o ícone volta pelos ajustes.
+            mudar_config(bandeja=False)
         elif numero == DESLIGAR:
             mudar_config(ativo=False)
         elif 0 <= numero - PRIMEIRO_PAPEL < len(self.papeis):

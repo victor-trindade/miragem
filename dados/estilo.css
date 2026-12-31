@@ -25,3 +25,11 @@ flowbox.videos > flowboxchild { padding: 0; background: none; border-radius: 14p
   padding: 2px 10px;
   margin: 8px;
 }
+.rodape { padding: 4px 14px; margin: 3px 0 5px; border-radius: 99px; font-weight: normal; }
+.cartao-consumo { padding: 16px 18px 18px; border-radius: 18px; background: alpha(currentColor, .06); }
+.cartao-consumo .titulo { opacity: .75; }
+.cartao-consumo .valor { font-size: 1.9em; font-weight: 800; }
+.cartao-consumo .ram { color: #ff4f8b; }
+.cartao-consumo .cpu { color: #ff9a5a; }
+.onde { font-weight: 700; }
+.nota { font-size: .85em; opacity: .7; }

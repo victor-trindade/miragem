@@ -9,7 +9,9 @@
 - Toca um vídeo (live) ou mostra uma imagem (estático) atrás das janelas e dos ícones.
 - Reúne tudo numa biblioteca, com abas para ver só os live ou só os estáticos.
 - Com imagem, aplica o papel de parede e fecha o reprodutor: só o ícone da bandeja fica aberto.
-- Tem um ícone na bandeja para abrir, pausar, trocar e desligar. Dá para esconder nos ajustes.
+- Tem um ícone na bandeja para abrir, pausar, trocar e desligar. Dá para ocultar pelo próprio menu ou nos ajustes.
+- Decodifica no processador ou, se você quiser, na placa de vídeo.
+- Mostra o próprio consumo de memória e processador, com gráfico.
 - Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
 - Encaixa na tela de três jeitos: preencher (corta a sobra), ajustar à tela (mostra inteiro, com barras) ou esticar.
 - Aceita um papel de parede diferente em cada monitor.
@@ -55,11 +57,12 @@ Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por se
 | Situação | Memória | Processador |
 |---|---|---|
 | Miragem tocando, modo leve | 80 a 92 MB | 25% |
+| Miragem tocando na placa de vídeo, modo leve | 170 a 230 MB, mais cerca de 160 MB na placa | 9 a 13% |
 | Miragem com imagem, só o ícone na bandeja | 10 MB | perto de 0% |
 | Miragem com imagem, sem o ícone | 0 | 0% |
 | Miragem com o vídeo em repouso, atrás de uma janela maximizada | cerca de 60 MB | perto de 0% |
 
-O Miragem decodifica o vídeo no processador, a menos que o GStreamer do sistema tenha um decodificador da placa de vídeo instalado. O Hidamari em Flatpak já usa a placa: neste mesmo computador, ele gastou menos processador tocando (17%) e mais memória (cerca de 407 MB).
+A medida na placa foi feita com uma GTX 970 e a versão 1.1. O Hidamari em Flatpak já usa a placa sem configurar nada: neste mesmo computador, ele gastou menos processador tocando (17%) e mais memória (cerca de 407 MB).
 
 ## Instalar
 
@@ -95,7 +98,26 @@ Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os
 
 Fechar a janela não para o papel de parede. Para parar, desligue a chave no canto superior esquerdo.
 
+### Decodificar na placa de vídeo
+
+Vem desligado, porque troca processador por memória. Para usar, instale o pacote e ligue **Decodificar na placa de vídeo** nos ajustes:
+
+```bash
+sudo apt install --no-install-recommends gstreamer1.0-plugins-bad
+```
+
+O Miragem escolhe sozinho, nesta ordem:
+
+1. a placa, se ela decodifica o vídeo. O quadro fica nela até a tela, sem voltar para a RAM;
+2. o processador, se faltar o decodificador, se a placa não aceitar o formato, se falhar ou se não responder em 8 segundos.
+
+Os ajustes mostram qual está em uso e, se faltar algo, o que é. Com o modo leve ligado, a placa recebe a cópia em H.264, que quase toda placa decodifica.
+
+![Tela de consumo](imagens/consumo.png)
+
 ## Limites
+
+- A decodificação na placa foi testada só em NVIDIA. Em Intel e AMD, por VA-API, ainda não foi testada.
 
 - No GNOME, o ícone da bandeja precisa da extensão AppIndicator, que já vem no Ubuntu.
 - Testado só no GNOME em X11. No Wayland, roda pelo XWayland e não foi testado.

@@ -16,6 +16,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 
 from miragem import VERSAO, comum
+from miragem.consumo import SEGUNDOS, Medidor, TelaConsumo
 
 HIDAMARI = "https://github.com/jeffshee/hidamari"
 MIRAGEM = "https://github.com/victor-trindade/miragem"
@@ -90,6 +91,9 @@ class Janela(Adw.ApplicationWindow):
         self.monitor = None  # None: todos
         self.fila = ThreadPoolExecutor(max_workers=2)
         self.pid_motor = self.pid_bandeja = None
+        self.linha_placa = self.tela_consumo = self.leitura = None
+        self.onde = ""
+        self.medidor = Medidor()
         self.pendente = False
         self.filtro = None
         self._montar()
@@ -107,7 +111,7 @@ class Janela(Adw.ApplicationWindow):
         ]
         # O menu da bandeja também muda a configuração.
         self.vigia_config = comum.vigiar_config(self._config_por_fora)
-        self.relogio = GLib.timeout_add_seconds(3, self._mostrar_consumo)
+        self.relogio = GLib.timeout_add_seconds(SEGUNDOS, self._mostrar_consumo)
         self.connect("close-request", self._fechar)
         if self.config["ativo"] and self.config["papel"]:
             comum.iniciar_motor()
@@ -193,8 +197,10 @@ class Janela(Adw.ApplicationWindow):
             hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
             child=Adw.Clamp(child=conteudo, maximum_size=1040),
         )
-        self.consumo = Gtk.Label(margin_top=6, margin_bottom=8)
-        self.consumo.add_css_class("consumo")
+        self.consumo = Gtk.Button(halign=Gtk.Align.CENTER, tooltip_text="Ver o consumo")
+        for classe in ("flat", "consumo", "rodape"):
+            self.consumo.add_css_class(classe)
+        self.consumo.connect("clicked", lambda *_: self._abrir_consumo())
 
         vista = Adw.ToolbarView(content=rolagem)
         vista.add_top_bar(barra)
@@ -330,18 +336,75 @@ class Janela(Adw.ApplicationWindow):
         self._mostrar_consumo()
 
     def _mostrar_consumo(self):
-        texto = "O Miragem não está usando memória agora"
-        pid = self.pid_motor or self.pid_bandeja
-        if pid:
-            try:
-                with open(f"/proc/{pid}/smaps_rollup", encoding="ascii") as f:
-                    pss = next(int(linha.split()[1]) for linha in f if linha.startswith("Pss:"))
-                nome = "papel de parede" if self.pid_motor else "ícone da bandeja"
-                texto = f"O {nome} está usando {pss / 1024:.0f} MB de memória"
-            except (OSError, StopIteration):
-                pass
+        leitura = self.medidor.ler(self.pid_motor or self.pid_bandeja)
+        texto = "Consumo: nada rodando agora"
+        if leitura and leitura[0]:
+            texto = f"Consumo: {leitura[0]:.0f} MB de memória"
+            if leitura[1] is not None:
+                texto += f" e {leitura[1]:.0f}% de um núcleo"
         self.consumo.set_label(texto)
+        self.leitura = leitura
+        self._atualizar_tela_consumo()
+        self._perguntar_situacao()
         return GLib.SOURCE_CONTINUE
+
+    def _atualizar_tela_consumo(self):
+        if self.tela_consumo:
+            self.tela_consumo.mostrar(self.leitura, self.medidor.historico, self._onde_toca())
+
+    def _onde_toca(self):
+        if self.pid_motor and self.onde == "placa":
+            return "O vídeo é decodificado na placa de vídeo"
+        if self.pid_motor and self.onde == "processador":
+            return "O vídeo é decodificado no processador"
+        if self.pid_motor:
+            return "Vídeo em pausa, fora da memória"
+        if self.pid_bandeja:
+            return "Papel de parede estático: só o ícone da bandeja está aberto"
+        return "Nada rodando agora"
+
+    def _abrir_consumo(self):
+        def fechou(_tela):
+            self.tela_consumo = None
+
+        self.tela_consumo = TelaConsumo()
+        self.tela_consumo.connect("closed", fechou)
+        self._mostrar_consumo()
+        self.tela_consumo.present(self)
+
+    def _perguntar_situacao(self):
+        """Com os ajustes ou o consumo abertos, pergunta onde o vídeo é decodificado."""
+        if self.linha_placa is None and self.tela_consumo is None:
+            return
+        if not self.pid_motor:
+            self._mostrar_placa("", "")
+            return
+
+        def respondeu(con, resultado):
+            try:
+                self._mostrar_placa(*con.call_finish(resultado).unpack())
+            except GLib.Error:
+                self._mostrar_placa("", "")
+
+        Gio.bus_get_sync(Gio.BusType.SESSION, None).call(
+            comum.MOTOR_ID, comum.MOTOR_OBJETO, comum.MOTOR_ID, "Situacao", None, None,
+            Gio.DBusCallFlags.NO_AUTO_START, 2000, None, respondeu,
+        )
+
+    def _mostrar_placa(self, onde, motivo):
+        self.onde = onde
+        self._atualizar_tela_consumo()
+        if self.linha_placa is None:
+            return
+        texto = "Usa menos processador e mais memória"
+        if self.config["placa"]:
+            if motivo:
+                texto = f"Usando o processador: {motivo}"
+            elif onde == "placa":
+                texto = "Em uso agora. " + texto
+            elif onde == "processador":
+                texto = "Usando o processador: a placa não decodifica este vídeo"
+        self.linha_placa.set_subtitle(texto)
 
     # --- ações ---
 
@@ -444,9 +507,12 @@ class Janela(Adw.ApplicationWindow):
                 grupo, titulo, explicacao, self.config[nome], lambda v: self._gravar(**{nome: v})
             )
 
-        consumo = Adw.PreferencesGroup(title="Consumo")
+        consumo = Adw.PreferencesGroup(title="Desempenho")
         opcao(consumo, "modo_leve", "Modo leve",
               "Toca uma cópia do vídeo com até 30 quadros por segundo. O original não muda")
+        self.linha_placa = opcao(consumo, "placa", "Decodificar na placa de vídeo", "")
+        self._mostrar_placa("", "")
+        self._perguntar_situacao()
         opcao(consumo, "pausar_maximizado", "Pausar com janela maximizada",
               "O vídeo para quando uma janela cobre o monitor")
 
@@ -497,6 +563,10 @@ class Janela(Adw.ApplicationWindow):
               "Usa o primeiro quadro do vídeo como imagem de fundo. Ao desligar, a sua imagem volta")
 
         sobre = Adw.PreferencesGroup()
+        ver = Adw.ActionRow(title="Consumo", subtitle="Memória e processador, com gráfico", activatable=True)
+        ver.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        ver.connect("activated", lambda *_: self._abrir_consumo())
+        sobre.add(ver)
         linha = Adw.ActionRow(title="Sobre o Miragem", activatable=True)
         linha.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         linha.connect("activated", lambda *_: self._sobre())
@@ -506,7 +576,11 @@ class Janela(Adw.ApplicationWindow):
             pagina.add(grupo)
         self.ajustes = Adw.PreferencesDialog(title="Ajustes")
         self.ajustes.add(pagina)
+        self.ajustes.connect("closed", self._ajustes_fecharam)
         self.ajustes.present(self)
+
+    def _ajustes_fecharam(self, _tela):
+        self.linha_placa = None
 
     def _volume(self, regua):
         if getattr(self, "espera_volume", 0):

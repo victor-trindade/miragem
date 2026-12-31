@@ -31,6 +31,9 @@ PASTAS = [
 VIDEOS = (".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ogv")
 IMAGENS = (".jpg", ".jpeg", ".png", ".webp")
 
+# Ajuste à tela -> nome equivalente no GNOME
+AJUSTES = {"preencher": "zoom", "inteiro": "scaled", "esticar": "stretched"}
+
 PADRAO = {
     "ativo": True,
     "papel": "",  # vídeo ou imagem dos monitores sem escolha própria
@@ -40,6 +43,7 @@ PADRAO = {
     "volume": 50,
     "pausar_maximizado": True,
     "quadro_no_fundo": True,
+    "ajuste": "preencher",  # preencher (corta a sobra), inteiro (com barras) ou esticar
     "modo_leve": True,  # toca uma cópia de até 30 quadros por segundo
 }
 
@@ -85,7 +89,10 @@ def ler_config():
         gravar_json(CONFIG, {**PADRAO, **_do_hidamari()})
     lido = ler_json(CONFIG)
     # Valor de tipo errado (arquivo editado à mão) volta ao padrão.
-    return {k: lido[k] if type(lido.get(k)) is type(v) else v for k, v in PADRAO.items()}
+    config = {k: lido[k] if type(lido.get(k)) is type(v) else v for k, v in PADRAO.items()}
+    if config["ajuste"] not in AJUSTES:
+        config["ajuste"] = PADRAO["ajuste"]
+    return config
 
 
 def eh_imagem(caminho):

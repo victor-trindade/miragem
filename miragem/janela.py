@@ -439,6 +439,28 @@ class Janela(Adw.ApplicationWindow):
         opcao(consumo, "pausar_maximizado", "Pausar com janela maximizada",
               "O vídeo para quando uma janela cobre o monitor")
 
+        exibicao = Adw.PreferencesGroup(title="Exibição")
+        opcoes = list(comum.AJUSTES)
+        ajuste = Adw.ComboRow(
+            title="Ajuste à tela",
+            model=Gtk.StringList.new(["Preencher", "Mostrar inteiro", "Esticar"]),
+            selected=opcoes.index(self.config["ajuste"]),
+        )
+        explicacoes = (
+            "Ocupa a tela toda e corta a sobra, sem deformar",
+            "Mostra tudo, sem deformar, com barras pretas se sobrar espaço",
+            "Ocupa a tela toda sem cortar, mas pode deformar",
+        )
+
+        def ajustar(linha, _prop=None):
+            linha.set_subtitle(explicacoes[linha.get_selected()])
+            if opcoes[linha.get_selected()] != self.config["ajuste"]:
+                self._gravar(ajuste=opcoes[linha.get_selected()])
+
+        ajustar(ajuste)
+        ajuste.connect("notify::selected", ajustar)
+        exibicao.add(ajuste)
+
         som = Adw.PreferencesGroup(title="Som")
         volume = Adw.ActionRow(title="Volume", sensitive=not self.config["mudo"])
         regua = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
@@ -467,7 +489,7 @@ class Janela(Adw.ApplicationWindow):
         linha.connect("activated", lambda *_: self._sobre())
         sobre.add(linha)
 
-        for grupo in (consumo, som, sistema, sobre):
+        for grupo in (exibicao, consumo, som, sistema, sobre):
             pagina.add(grupo)
         self.ajustes = Adw.PreferencesDialog(title="Ajustes")
         self.ajustes.add(pagina)

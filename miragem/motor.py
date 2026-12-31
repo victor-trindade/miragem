@@ -118,11 +118,14 @@ class TelaImagem(Moldura):
         super().__init__(conector)
         self.imagem = Gtk.Image()
         self.janela.add(self.imagem)
-        self.original = None
+        # Fundo preto para as barras de quem escolhe ver a imagem inteira.
+        preto = Gdk.RGBA(0, 0, 0, 1)
+        self.janela.override_background_color(Gtk.StateFlags.NORMAL, preto)
+        self.original = self.ajuste = None
 
-    def configurar(self, original, _video, _som, _volume):
-        if original != self.original:
-            self.original = original
+    def configurar(self, original, _video, _som, _volume, ajuste):
+        if (original, ajuste) != (self.original, self.ajuste):
+            self.original, self.ajuste = original, ajuste
             self.redimensionou()
 
     def redimensionou(self):
@@ -131,15 +134,19 @@ class TelaImagem(Moldura):
         largura, altura = self.area[2:]
         try:
             _formato, l, a = GdkPixbuf.Pixbuf.get_file_info(self.original)
-            escala = max(largura / l, altura / a)
-            inteira = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-                self.original, max(largura, round(l * escala)), max(altura, round(a * escala)), False
-            )
+            if self.ajuste == "esticar":
+                l, a = largura, altura
+            else:
+                escolher = min if self.ajuste == "inteiro" else max
+                escala = escolher(largura / l, altura / a)
+                l, a = max(1, round(l * escala)), max(1, round(a * escala))
+            inteira = GdkPixbuf.Pixbuf.new_from_file_at_scale(self.original, l, a, False)
         except (GLib.Error, TypeError, ZeroDivisionError) as e:
             log.warning("%s: imagem não abriu: %s", self.conector, e)
             return
-        x, y = (inteira.get_width() - largura) // 2, (inteira.get_height() - altura) // 2
-        self.imagem.set_from_pixbuf(inteira.new_subpixbuf(x, y, largura, altura))
+        visivel_l, visivel_a = min(l, largura), min(a, altura)
+        x, y = (l - visivel_l) // 2, (a - visivel_a) // 2
+        self.imagem.set_from_pixbuf(inteira.new_subpixbuf(x, y, visivel_l, visivel_a))
         self.mostrar()
 
 
@@ -148,7 +155,7 @@ class TelaVideo(Moldura):
 
     def __init__(self, conector):
         super().__init__(conector)
-        self.original = self.video = None
+        self.original = self.video = self.ajuste = None
         self.som = False
         self.volume = 50
         self.tocador = None
@@ -163,18 +170,18 @@ class TelaVideo(Moldura):
     def redimensionou(self):
         self._ajustar_corte()
 
-    def configurar(self, original, video, som, volume):
+    def configurar(self, original, video, som, volume, ajuste):
         if self.tocador:
             self.tocador.set_property("volume", (volume / 100) ** 3)
         self.volume = volume
-        if (video, som) == (self.video, self.som):
+        if (video, som, ajuste) == (self.video, self.som, self.ajuste):
             return
-        # Trocar para a cópia leve ou ligar o som continua de onde estava.
+        # Trocar para a cópia leve, o som ou o ajuste continua de onde estava.
         if original == self.original:
             self._guardar_posicao()
         else:
             self.posicao = 0
-        self.original, self.video, self.som = original, video, som
+        self.original, self.video, self.som, self.ajuste = original, video, som, ajuste
         self._soltar()
 
     def tocar(self):
@@ -207,7 +214,7 @@ class TelaVideo(Moldura):
             return
         self.montando = True
         self.saida = criar_saida_de_video()
-        # O corte já deixa o vídeo na proporção do monitor. Sem isto, a saída usa o tamanho
+        # Pixels quadrados. Sem isto, a saída usa o tamanho
         # físico informado pela tela, muitas vezes errado, e deixa barras nas laterais.
         if self.saida.find_property("pixel-aspect-ratio"):
             Gst.util_set_object_arg(self.saida, "pixel-aspect-ratio", "1/1")
@@ -223,7 +230,7 @@ class TelaVideo(Moldura):
         t.set_property("volume", (self.volume / 100) ** 3)
         t.set_property("video-sink", self.saida)
         # No playbin, e não na saída: ele repassa o próprio valor para a saída.
-        t.set_property("force-aspect-ratio", False)
+        t.set_property("force-aspect-ratio", self.ajuste == "inteiro")
         if self.corte:
             t.set_property("video-filter", self.corte)
         t.connect("deep-element-added", self._ao_criar_elemento)
@@ -275,8 +282,8 @@ class TelaVideo(Moldura):
         )
 
     def _ajustar_corte(self):
-        """Preenche o monitor cortando as sobras, sem achatar a imagem."""
-        if self.tocador is None or self.corte is None:
+        """Para preencher o monitor, corta as sobras em vez de achatar a imagem."""
+        if self.tocador is None or self.corte is None or self.ajuste != "preencher":
             return
         caps = self.corte.get_static_pad("sink").get_current_caps()
         if caps is None:
@@ -423,20 +430,20 @@ class CopiasLeves:
 class Fundo:
     """Cuida da imagem de fundo do GNOME e devolve a original ao desligar."""
 
-    CHAVES = ("picture-uri", "picture-uri-dark")
+    CHAVES = ("picture-uri", "picture-uri-dark", "picture-options", "primary-color")
 
     def __init__(self):
         fonte = Gio.SettingsSchemaSource.get_default()
         esquema = "org.gnome.desktop.background"
         tem = fonte is not None and fonte.lookup(esquema, True) is not None
         self.ajustes = Gio.Settings.new(esquema) if tem else None
-        self.papel = None
+        self.papel = self.opcao = None
 
-    def usar(self, papel):
+    def usar(self, papel, ajuste):
         """Imagem vai direto para o fundo; de vídeo, vai o primeiro quadro."""
-        if self.ajustes is None or papel == self.papel or not os.path.isfile(papel):
+        if self.ajustes is None or (papel, ajuste) == (self.papel, self.opcao) or not os.path.isfile(papel):
             return
-        self.papel = papel
+        self.papel, self.opcao = papel, ajuste
         if comum.eh_imagem(papel):
             self._aplicar(papel)
             return
@@ -473,14 +480,15 @@ class Fundo:
         if atual != estado.get("aplicado"):
             estado["original"] = atual
         uri = GLib.filename_to_uri(imagem, None)
-        estado["aplicado"] = {c: uri for c in self.CHAVES}
+        opcao = comum.AJUSTES[self.opcao]
+        estado["aplicado"] = dict(zip(self.CHAVES, (uri, uri, opcao, "#000000")))
         comum.gravar_json(comum.ESTADO, estado)
-        for chave in self.CHAVES:
-            self.ajustes.set_string(chave, uri)
+        for chave, valor in estado["aplicado"].items():
+            self.ajustes.set_string(chave, valor)
         Gio.Settings.sync()
 
     def devolver(self):
-        self.papel = None
+        self.papel = self.opcao = None
         estado = comum.ler_json(comum.ESTADO)
         if self.ajustes is None or not estado:
             return
@@ -530,7 +538,7 @@ class Motor:
             return
         self._conferir_monitores()
         if self.config["quadro_no_fundo"] or comum.eh_imagem(self.config["papel"]):
-            self.fundo.usar(self.config["papel"])
+            self.fundo.usar(self.config["papel"], self.config["ajuste"])
         else:
             self.fundo.devolver()
 
@@ -566,6 +574,7 @@ class Motor:
                 video,
                 principal and not self.config["mudo"] and self.config["volume"] > 0,
                 self.config["volume"],
+                self.config["ajuste"],
             )
         self.atualizar_reproducao()
 

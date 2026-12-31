@@ -1,0 +1,572 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Motor do Miragem: um processo só, que toca o vídeo atrás das janelas.
+
+Regras que o mantêm leve:
+- um monitor tem no máximo uma Tela, e a Tela some junto com o monitor;
+- mudo não abre conexão de som nenhuma;
+- coberto por janela maximizada ou com a tela bloqueada, pausa e depois solta a memória.
+"""
+
+import ctypes
+import logging
+import os
+import signal
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkX11", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gst", "1.0")
+gi.require_version("Wnck", "3.0")
+from gi.repository import Gdk, GdkX11, Gio, GLib, Gst, Gtk, Wnck  # noqa: F401
+
+from miragem import comum
+
+log = logging.getLogger("miragem")
+
+SEM_SOM = 0x1  # playbin: só vídeo
+COM_SOM = 0x1 | 0x2 | 0x10  # vídeo, áudio e volume por software
+SEGUNDOS_ATE_REPOUSO = 10
+FIOS_DECODIFICADOR = 3
+LIMITE_COPIAS_LEVES = 500 * 1024 * 1024
+
+_gstvideo = ctypes.CDLL("libgstvideo-1.0.so.0")
+_gstvideo.gst_video_overlay_set_window_handle.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+_gdk = ctypes.CDLL("libgdk-3.so.0")
+_gdk.gdk_window_input_shape_combine_region.argtypes = [ctypes.c_void_p] * 2 + [ctypes.c_int] * 2
+_cairo = ctypes.CDLL("libcairo.so.2")
+_cairo.cairo_region_create.restype = ctypes.c_void_p
+_cairo.cairo_region_destroy.argtypes = [ctypes.c_void_p]
+_libc = ctypes.CDLL("libc.so.6")
+
+
+def ignorar_cliques(janela):
+    # Por ctypes para não exigir o pacote python3-gi-cairo.
+    vazia = _cairo.cairo_region_create()
+    _gdk.gdk_window_input_shape_combine_region(hash(janela), vazia, 0, 0)
+    _cairo.cairo_region_destroy(vazia)
+
+
+def criar_saida_de_video():
+    """Xv deixa a placa converter e ampliar a imagem; as outras são reserva."""
+    preferida = os.environ.get("MIRAGEM_SAIDA")
+    for nome in filter(None, (preferida, "xvimagesink", "glimagesink", "ximagesink")):
+        saida = Gst.ElementFactory.make(nome, None)
+        if saida is None:
+            continue
+        pronto = saida.set_state(Gst.State.READY) != Gst.StateChangeReturn.FAILURE
+        saida.set_state(Gst.State.NULL)
+        if pronto:
+            log.info("saída de vídeo: %s", nome)
+            return saida
+    raise RuntimeError("nenhuma saída de vídeo disponível")
+
+
+class Tela:
+    """O vídeo de um monitor."""
+
+    def __init__(self, conector):
+        self.conector = conector
+        self.original = self.video = None
+        self.som = False
+        self.volume = 50
+        self.area = None
+        self.tocador = None
+        self.posicao = 0
+        self.tocando = False
+        self.repouso_id = 0
+        self.montando = False
+
+        self.janela = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        self.janela.set_title(f"Miragem {conector}")
+        self.janela.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        self.janela.set_decorated(False)
+        self.janela.set_accept_focus(False)
+        self.janela.set_skip_taskbar_hint(True)
+        self.janela.set_skip_pager_hint(True)
+        self.janela.set_app_paintable(True)
+        self.janela.set_double_buffered(False)
+        self.janela.connect("delete-event", lambda *_: True)
+        self.janela.realize()
+        # Os cliques passam para a área de trabalho (ícones e menu do sistema).
+        ignorar_cliques(self.janela.get_window())
+
+    def posicionar(self, area):
+        chave = (area.x, area.y, area.width, area.height)
+        if chave == self.area:
+            return
+        mudou_tamanho = self.area is not None and self.area[2:] != chave[2:]
+        self.area = chave
+        self.janela.set_size_request(area.width, area.height)
+        self.janela.resize(area.width, area.height)
+        self.janela.move(area.x, area.y)
+        if mudou_tamanho:
+            self._ajustar_corte()
+
+    def configurar(self, original, video, som, volume):
+        if self.tocador:
+            self.tocador.set_property("volume", (volume / 100) ** 3)
+        self.volume = volume
+        if (video, som) == (self.video, self.som):
+            return
+        # Trocar para a cópia leve ou ligar o som continua de onde estava.
+        if original == self.original:
+            self._guardar_posicao()
+        else:
+            self.posicao = 0
+        self.original, self.video, self.som = original, video, som
+        self._soltar()
+
+    def tocar(self):
+        self._cancelar_repouso()
+        self.tocando = True
+        if self.tocador is None:
+            self._montar()
+        elif not self.montando:
+            self.tocador.set_state(Gst.State.PLAYING)
+
+    def pausar(self):
+        if not self.tocando:
+            return
+        self.tocando = False
+        if self.tocador:
+            self.tocador.set_state(Gst.State.PAUSED)
+            self.repouso_id = GLib.timeout_add_seconds(SEGUNDOS_ATE_REPOUSO, self._repousar)
+
+    def destruir(self):
+        self._cancelar_repouso()
+        self._soltar()
+        self.janela.destroy()
+
+    # --- interno ---
+
+    def _montar(self):
+        if not self.video or not os.path.isfile(self.video):
+            log.warning("%s: vídeo não encontrado: %s", self.conector, self.video)
+            self.janela.hide()
+            return
+        self.montando = True
+        self.saida = criar_saida_de_video()
+        if self.saida.find_property("force-aspect-ratio"):
+            self.saida.set_property("force-aspect-ratio", False)
+        # Quadros atrasados são descartados em vez de acumular.
+        self.saida.set_property("qos", True)
+        _gstvideo.gst_video_overlay_set_window_handle(
+            hash(self.saida), self.janela.get_window().get_xid()
+        )
+        self.corte = Gst.ElementFactory.make("videocrop", None)
+        t = self.tocador = Gst.ElementFactory.make("playbin", None)
+        t.set_property("uri", Gst.filename_to_uri(self.video))
+        t.set_property("flags", COM_SOM if self.som else SEM_SOM)
+        t.set_property("volume", (self.volume / 100) ** 3)
+        t.set_property("video-sink", self.saida)
+        if self.corte:
+            t.set_property("video-filter", self.corte)
+        t.connect("deep-element-added", self._ao_criar_elemento)
+        self.barramento = t.get_bus()
+        self.barramento.add_signal_watch()
+        self.barramento.connect("message", self._ao_receber)
+        t.set_state(Gst.State.PAUSED)
+
+    def _ao_criar_elemento(self, _tocador, _pai, elemento):
+        # Cada fio do decodificador guarda quadros inteiros na memória, e dividir o
+        # trabalho também custa. A cópia leve toca com um fio só.
+        if elemento.find_property("max-threads"):
+            leve = self.video != self.original
+            elemento.set_property("max-threads", 1 if leve else FIOS_DECODIFICADOR)
+        # Decodificar direto na memória da saída Xv faz ela criar e destruir um
+        # quadro compartilhado de 3 MB a cada imagem. Copiar sai bem mais barato.
+        if elemento.find_property("direct-rendering"):
+            elemento.set_property("direct-rendering", False)
+
+    def _ao_receber(self, _barramento, msg):
+        if self.tocador is None:
+            return
+        if msg.type == Gst.MessageType.ASYNC_DONE and self.montando:
+            self.montando = False
+            self._ajustar_corte()
+            # Busca em modo segmento: a repetição emenda sem recriar nada.
+            self._buscar(Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, self.posicao)
+            self.janela.show()
+            self.janela.get_window().lower()
+            if self.tocando:
+                self.tocador.set_state(Gst.State.PLAYING)
+        elif msg.type == Gst.MessageType.SEGMENT_DONE:
+            self._buscar(Gst.SeekFlags.NONE, 0)
+        elif msg.type == Gst.MessageType.EOS:
+            self._buscar(Gst.SeekFlags.FLUSH, 0)
+        elif msg.type == Gst.MessageType.ERROR:
+            erro, detalhe = msg.parse_error()
+            log.error("%s: %s (%s)", self.conector, erro.message, detalhe)
+            self._soltar()
+
+    def _buscar(self, opcoes, inicio):
+        self.tocador.seek(
+            1.0,
+            Gst.Format.TIME,
+            opcoes | Gst.SeekFlags.SEGMENT,
+            Gst.SeekType.SET,
+            inicio,
+            Gst.SeekType.NONE,
+            -1,
+        )
+
+    def _ajustar_corte(self):
+        """Preenche o monitor cortando as sobras, sem achatar a imagem."""
+        if self.tocador is None or self.corte is None:
+            return
+        caps = self.corte.get_static_pad("sink").get_current_caps()
+        if caps is None:
+            return
+        formato = caps.get_structure(0)
+        l, a = formato.get_value("width"), formato.get_value("height")
+        ok, num, den = formato.get_fraction("pixel-aspect-ratio")
+        par = num / den if ok and den else 1
+        proporcao = self.area[2] / self.area[3]
+        lados = topos = 0
+        if l * par / a > proporcao:
+            lados = int((l - a * proporcao / par) / 2) & ~1
+        else:
+            topos = int((a - l * par / proporcao) / 2) & ~1
+        for nome, valor in (("left", lados), ("right", lados), ("top", topos), ("bottom", topos)):
+            self.corte.set_property(nome, valor)
+
+    def _guardar_posicao(self):
+        if self.tocador:
+            ok, posicao = self.tocador.query_position(Gst.Format.TIME)
+            if ok:
+                self.posicao = posicao
+
+    def _repousar(self):
+        self.repouso_id = 0
+        self._guardar_posicao()
+        self._soltar()
+        return GLib.SOURCE_REMOVE
+
+    def _cancelar_repouso(self):
+        if self.repouso_id:
+            GLib.source_remove(self.repouso_id)
+            self.repouso_id = 0
+
+    def _soltar(self):
+        """Desfaz o reprodutor inteiro: decodificador, quadros e conexão de som."""
+        self.montando = False
+        if self.tocador is None:
+            return
+        self.janela.hide()
+        self.barramento.remove_signal_watch()
+        self.tocador.set_state(Gst.State.NULL)
+        self.tocador = self.saida = self.corte = self.barramento = None
+        _libc.malloc_trim(0)
+
+
+class Janelas:
+    """Diz quais monitores estão cobertos por janela maximizada ou em tela cheia."""
+
+    def __init__(self, ao_mudar):
+        self.ao_mudar = ao_mudar
+        self.espera = 0
+        self.tela = Wnck.Screen.get_default()
+        self.tela.force_update()
+        self.tela.connect("window-opened", self._abriu)
+        self.tela.connect("window-closed", self._agendar)
+        self.tela.connect("active-workspace-changed", self._agendar)
+        for janela in self.tela.get_windows():
+            self._ligar(janela)
+
+    def _ligar(self, janela):
+        # O sinal morre junto com a janela; não há lista para vazar.
+        janela.connect("state-changed", self._agendar)
+        janela.connect("geometry-changed", self._agendar)
+        janela.connect("workspace-changed", self._agendar)
+
+    def _abriu(self, _tela, janela):
+        self._ligar(janela)
+        self._agendar()
+
+    def _agendar(self, *_):
+        if not self.espera:
+            self.espera = GLib.timeout_add(300, self._avisar)
+
+    def _avisar(self):
+        self.espera = 0
+        self.ao_mudar()
+        return GLib.SOURCE_REMOVE
+
+    def cobre(self, area, escala):
+        espaco = self.tela.get_active_workspace()
+        for j in self.tela.get_windows():
+            if j.is_minimized() or not (j.is_maximized() or j.is_fullscreen()):
+                continue
+            if j.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK):
+                continue
+            if espaco and not j.is_visible_on_workspace(espaco):
+                continue
+            x, y, l, a = j.get_geometry()
+            cx, cy = (x + l / 2) / escala, (y + a / 2) / escala
+            if area.x <= cx < area.x + area.width and area.y <= cy < area.y + area.height:
+                return True
+        return False
+
+
+class CopiasLeves:
+    """Entrega a cópia leve do vídeo, ou o original enquanto a cópia não existe."""
+
+    def __init__(self, ao_ficar_pronta):
+        self.ao_ficar_pronta = ao_ficar_pronta
+        self.processo = None
+        self.recusados = set()
+
+    def escolher(self, video, largura, altura):
+        copia = comum.caminho_leve(video, largura, altura) if video else None
+        if copia is None:
+            return video
+        if os.path.exists(copia):
+            return copia
+        # Uma conversão por vez; as outras são pedidas de novo quando esta acabar.
+        if self.processo is None and copia not in self.recusados:
+            log.info("preparando a cópia leve de %s", video)
+            self.processo = Gio.Subprocess.new(
+                comum.comando("leve", video, copia, str(largura), str(altura)),
+                Gio.SubprocessFlags.NONE,
+            )
+            self.processo.wait_async(None, self._terminou, copia)
+        return video
+
+    def _terminou(self, processo, resultado, copia):
+        processo.wait_finish(resultado)
+        self.processo = None
+        if not os.path.exists(copia):
+            self.recusados.add(copia)
+        self._limpar(copia)
+        self.ao_ficar_pronta()
+
+    @staticmethod
+    def _limpar(manter):
+        pasta = os.path.dirname(manter)
+        if not os.path.isdir(pasta):
+            return
+        total = 0
+        for item in sorted(os.scandir(pasta), key=lambda i: i.stat().st_mtime, reverse=True):
+            total += item.stat().st_size
+            if total > LIMITE_COPIAS_LEVES and item.path != manter:
+                os.remove(item.path)
+
+    def parar(self):
+        if self.processo:
+            self.processo.send_signal(signal.SIGTERM)
+
+
+class Fundo:
+    """Põe um quadro do vídeo como fundo do GNOME e devolve o fundo original ao sair."""
+
+    CHAVES = ("picture-uri", "picture-uri-dark")
+
+    def __init__(self):
+        fonte = Gio.SettingsSchemaSource.get_default()
+        esquema = "org.gnome.desktop.background"
+        tem = fonte is not None and fonte.lookup(esquema, True) is not None
+        self.ajustes = Gio.Settings.new(esquema) if tem else None
+        self.video = None
+
+    def usar(self, video):
+        if self.ajustes is None or video == self.video or not os.path.isfile(video):
+            return
+        self.video = video
+        imagem = comum.caminho_imagem(os.path.join(comum.DIR_DADOS, "fundo"), video)
+        if os.path.exists(imagem):
+            self._aplicar(imagem)
+            return
+        processo = Gio.Subprocess.new(
+            comum.comando("quadro", video, imagem), Gio.SubprocessFlags.STDERR_SILENCE
+        )
+        processo.wait_check_async(None, self._extraido, (video, imagem))
+
+    def _extraido(self, processo, resultado, dados):
+        video, imagem = dados
+        try:
+            processo.wait_check_finish(resultado)
+        except GLib.Error as e:
+            log.warning("sem quadro para o fundo: %s", e.message)
+            return
+        if video == self.video:
+            self._aplicar(imagem)
+
+    def _aplicar(self, imagem):
+        pasta = os.path.dirname(imagem)
+        if not os.path.exists(comum.ESTADO):
+            atual = {c: self.ajustes.get_string(c) for c in self.CHAVES}
+            comum.gravar_json(comum.ESTADO, {"fundo_original": atual})
+        uri = GLib.filename_to_uri(imagem, None)
+        for chave in self.CHAVES:
+            if self.ajustes.get_string(chave) != uri:
+                self.ajustes.set_string(chave, uri)
+        Gio.Settings.sync()
+        for outro in os.listdir(pasta):
+            if os.path.join(pasta, outro) != imagem:
+                os.remove(os.path.join(pasta, outro))
+
+    def devolver(self):
+        self.video = None
+        original = comum.ler_json(comum.ESTADO).get("fundo_original")
+        if self.ajustes is None or not original:
+            return
+        for chave in self.CHAVES:
+            uri = original.get(chave, "")
+            # Quadro temporário do Hidamari não é o fundo original de ninguém.
+            if not uri or "/hidamari/static-" in uri:
+                self.ajustes.reset(chave)
+            else:
+                self.ajustes.set_string(chave, uri)
+        Gio.Settings.sync()
+        os.remove(comum.ESTADO)
+
+
+class Motor:
+    def __init__(self):
+        self.config = comum.ler_config()
+        self.telas = {}
+        self.bloqueada = False
+        self.espera_monitores = 0
+        self.espera_config = 0
+        self.fundo = Fundo()
+        self.copias = CopiasLeves(self._conferir_monitores)
+        self.janelas = Janelas(self.atualizar_reproducao)
+
+        tela = Gdk.Screen.get_default()
+        tela.connect("monitors-changed", self._monitores_mudaram)
+        tela.connect("size-changed", self._monitores_mudaram)
+
+        os.makedirs(comum.DIR_CONFIG, exist_ok=True)
+        self.vigia = Gio.File.new_for_path(comum.DIR_CONFIG).monitor_directory(
+            Gio.FileMonitorFlags.WATCH_MOVES, None
+        )
+        self.vigia.connect("changed", self._config_mudou)
+
+        self.barramento = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        for nome in ("org.gnome.ScreenSaver", "org.cinnamon.ScreenSaver", "org.freedesktop.ScreenSaver"):
+            self.barramento.signal_subscribe(
+                None, nome, "ActiveChanged", None, None, Gio.DBusSignalFlags.NONE, self._bloqueio
+            )
+        self.aplicar()
+
+    def aplicar(self):
+        if not self.config["ativo"]:
+            self.sair(devolver_fundo=True)
+            return
+        self._conferir_monitores()
+        if self.config["quadro_no_fundo"]:
+            self.fundo.usar(self.config["video"])
+        else:
+            self.fundo.devolver()
+
+    def _conferir_monitores(self):
+        """Deixa exatamente uma Tela por monitor ligado, e nenhuma a mais."""
+        display = Gdk.Display.get_default()
+        self.monitores = {}
+        for i in range(display.get_n_monitors()):
+            monitor = display.get_monitor(i)
+            area = monitor.get_geometry()
+            if area.width > 0 and area.height > 0:
+                self.monitores[monitor.get_model() or f"monitor-{i}"] = (
+                    area,
+                    monitor.get_scale_factor(),
+                    monitor.is_primary() or display.get_n_monitors() == 1,
+                )
+        for conector in list(self.telas):
+            if conector not in self.monitores:
+                self.telas.pop(conector).destruir()
+        for conector, (area, escala, principal) in self.monitores.items():
+            original = video = comum.video_do_monitor(self.config, conector)
+            if self.config["modo_leve"]:
+                video = self.copias.escolher(video, area.width * escala, area.height * escala)
+            tela = self.telas.get(conector)
+            if tela is None:
+                tela = self.telas[conector] = Tela(conector)
+            tela.posicionar(area)
+            tela.configurar(
+                original,
+                video,
+                principal and not self.config["mudo"] and self.config["volume"] > 0,
+                self.config["volume"],
+            )
+        self.atualizar_reproducao()
+
+    def atualizar_reproducao(self):
+        for conector, tela in self.telas.items():
+            area, escala, _principal = self.monitores[conector]
+            coberta = self.config["pausar_maximizado"] and self.janelas.cobre(area, escala)
+            if self.bloqueada or coberta:
+                tela.pausar()
+            else:
+                tela.tocar()
+
+    def _monitores_mudaram(self, *_):
+        # Uma troca de monitor gera vários avisos seguidos; basta conferir uma vez.
+        if self.espera_monitores:
+            GLib.source_remove(self.espera_monitores)
+        self.espera_monitores = GLib.timeout_add(700, self._monitores_assentaram)
+
+    def _monitores_assentaram(self):
+        self.espera_monitores = 0
+        self._conferir_monitores()
+        return GLib.SOURCE_REMOVE
+
+    def _config_mudou(self, _vigia, arquivo, outro, _evento):
+        if comum.CONFIG not in (arquivo.get_path(), outro.get_path() if outro else None):
+            return
+        if not self.espera_config:
+            self.espera_config = GLib.timeout_add(150, self._reler_config)
+
+    def _reler_config(self):
+        self.espera_config = 0
+        nova = comum.ler_config()
+        if nova != self.config:
+            self.config = nova
+            self.aplicar()
+        return GLib.SOURCE_REMOVE
+
+    def _bloqueio(self, _con, _de, _obj, _interface, _sinal, dados):
+        self.bloqueada = bool(dados.unpack()[0])
+        self.atualizar_reproducao()
+
+    def sair(self, devolver_fundo=False):
+        for tela in self.telas.values():
+            tela.destruir()
+        self.telas.clear()
+        self.copias.parar()
+        if devolver_fundo:
+            self.fundo.devolver()
+        Gtk.main_quit()
+        return GLib.SOURCE_REMOVE
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="miragem: %(message)s")
+    GLib.set_prgname("miragem")
+    if not Gtk.init_check(sys.argv)[0]:
+        sys.exit("miragem: sem acesso à tela")
+    # Um motor por sessão. O nome também é como a janela sabe que ele está no ar.
+    con = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    resposta = con.call_sync(
+        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+        GLib.Variant("(su)", (comum.MOTOR_ID, 4)), None, Gio.DBusCallFlags.NONE, -1, None,
+    )
+    if resposta.unpack()[0] != 1:
+        log.info("já está rodando")
+        return
+    Gst.init(None)
+    if not comum.ler_config()["ativo"]:
+        return
+    motor = Motor()
+    for sinal in (signal.SIGINT, signal.SIGTERM):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sinal, motor.sair)
+    if motor.telas:
+        Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

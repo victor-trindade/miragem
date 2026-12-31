@@ -1,0 +1,18 @@
+.destaque { border-radius: 18px; background: #000; }
+.destaque picture { border-radius: 18px; }
+.legenda {
+  padding: 40px 22px 18px;
+  color: #fff;
+  background: linear-gradient(to top, alpha(#000, .78), alpha(#000, 0));
+  border-radius: 0 0 18px 18px;
+}
+.legenda .titulo { font-size: 1.45em; font-weight: 800; }
+.legenda .estado { opacity: .85; }
+flowbox.videos > flowboxchild { padding: 0; background: none; border-radius: 14px; }
+.cartao { padding: 6px; border-radius: 16px; background: alpha(currentColor, .05); transition: background 160ms; }
+.cartao:hover { background: alpha(currentColor, .1); }
+.cartao picture, .cartao .vazio { border-radius: 11px; background: alpha(#000, .35); }
+.cartao.escolhido { background: alpha(@accent_bg_color, .28); box-shadow: inset 0 0 0 2px @accent_bg_color; }
+.cartao .nome { font-size: .92em; }
+.selo { background: @accent_bg_color; color: @accent_fg_color; border-radius: 99px; padding: 4px; margin: 8px; }
+.consumo { font-size: .85em; opacity: .7; }

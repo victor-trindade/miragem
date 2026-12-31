@@ -1,93 +1,72 @@
-<p align="center"><img src="https://raw.githubusercontent.com/jeffshee/hidamari/master/res/hidamari.svg" width="256"></p>
+<p align="center"><img src="dados/icones/app.miragem.Miragem.svg" width="128" alt="Logo do Miragem"></p>
+<h1 align="center">Miragem</h1>
+<p align="center">Papel de parede em vídeo para Linux, feito para gastar pouca memória.<br><em>Lightweight video wallpaper for Linux, forked from Hidamari.</em></p>
 
-<p align="center">Video wallpaper for Linux. Written in Python. 🐍</p>  
-<p align="center">Hidamari 日溜まり【ひだまり】(n) sunny spot; exposure to the sun</p>
+![Janela do Miragem](imagens/janela.png)
 
-# Hidamari　ーひだまりー
-If you like my project, please consider buying me a coffee!! (⁎˃ ꇴ ˂⁎)ｯ
+## O que ele faz
 
-[![Github-sponsors](https://img.shields.io/badge/sponsor-30363D?style=for-the-badge&logo=GitHub-Sponsors&logoColor=#EA4AAA)](https://github.com/sponsors/jeffshee)
-[![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/jeffshee)
-[![BuyMeACoffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/jeffshee)
+- Toca um vídeo no lugar do papel de parede, atrás das janelas e dos ícones.
+- Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
+- Aceita um vídeo diferente em cada monitor.
+- No **modo leve**, toca uma cópia do vídeo com até 30 quadros por segundo, no tamanho do seu monitor. A cópia é criada uma vez, e o arquivo original não muda.
+- Sem som, não abre nenhuma conexão com o sistema de áudio.
+- Usa o primeiro quadro do vídeo como imagem de fundo e devolve a sua imagem quando você desliga.
 
-Also please don't forget to click that star button! 🌟  
-Your support is truly appreciated!
+## Quanto ele gasta
 
-## Join our Discord!
+Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por segundo), num AMD FX-8350 com Ubuntu 24.04, GNOME em X11 e um monitor. A memória é a PSS, somada entre os processos do programa. O processador é a porcentagem de **um** núcleo.
 
-[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/mP7yg4gX7g)
+| Situação | Memória | Processador |
+|---|---|---|
+| Miragem tocando, modo leve | 92 MB | 25% |
+| Miragem com a tela bloqueada | 44 MB | perto de 0% |
+| Hidamari 3.7 recém-aberto | cerca de 407 MB | 17% |
+| Hidamari 3.7 depois de 7 horas, com 21 reprodutores acumulados | cerca de 5 GB | 632% |
 
-## For GNOME user 🐾
-Please also check my new project [Hanabi](https://github.com/jeffshee/gnome-ext-hanabi)! While the project is still in its infancy, it has the potential to become more integrated with GNOME Shell
+O Hidamari recém-aberto usa menos processador nesse computador porque o pacote Flatpak dele decodifica o vídeo na placa de vídeo. O Miragem decodifica no processador, a menos que o GStreamer do sistema tenha um decodificador da placa instalado.
 
-## Features 🔥
+A última linha vem de uma falha: a cada vez que o monitor era detectado de novo, um reprodutor novo era criado e o antigo continuava rodando. O teste [`testes/teste_monitores.py`](testes/teste_monitores.py) repete essa situação 21 vezes e confere que o Miragem volta ao mesmo número de reprodutores e fios.
 
-There are several solutions to achieve video as wallpaper on Linux, for example:
+## Instalar
 
-1. [Xwinwrap + mpv](https://www.linuxuprising.com/2019/05/livestream-wallpaper-for-your-gnome.html)
-2. [Komorebi](https://github.com/cheesecakeufo/komorebi)
+No Ubuntu 24.04 ou mais novo:
 
-Hidamari offers similar feature as above, with additional features listed below:
-
-- [x] Autostart after login
-- [x] Apply static wallpaper with blur effect <sup>1</sup>
-- [x] Detect maximized window and fullscreen mode <sup>2</sup>
-- [x] Volume control
-- [x] Mute/Pause the playback anytime with just 2 clicks!
-- [x] I'm feeling lucky <sup>3</sup>
-- [x] Hardware accelerated video decoding! <sup>4</sup>
-- [x] Gnome Wayland support!
-- [x] Multi-monitor support!
-- [x] Streaming URL support! <sup>5</sup>
-- [x] Webpage as wallpaper! <sup>6</sup>
-- [ ] You name it! =)
-
-<sup>1</sup> Video frame can be applied as system wallpaper, look great in <i>GNOME</i> (currently GNOME exclusive, support for other DE might be added if requested...)  
-<sup>2</sup> Automatically pauses playback when maximized window or full screen mode is detected (currently X11 only...)  
-<sup>3</sup> Randomly select and play a video  
-<sup>4</sup> Use <i>vlc</i> as backend (currently HW acceleration doesn't work with Nvidia+Wayland combination...)     
-<sup>5</sup> Use <i>yt-dlp</i> as backend, tested with YouTube videos  
-<sup>6</sup> Theoretically it can be anything from a normal webpage to <i>Unity/Godot WebGL games</i>, be creative!
-
-## Installation ⏬
-### Flatpak 📦
-It is available on Flathub!
-
-<a href='https://flathub.org/apps/details/io.github.jeffshee.Hidamari'><img width='240' alt='Download Hidamari on Flathub' src='https://flathub.org/assets/badges/flathub-badge-en.png'/></a>
-
-#### Command line instructions
-Install:  
-Make sure to follow the [setup guide](https://flatpak.org/setup/) before installing
-```
-flatpak install flathub io.github.jeffshee.Hidamari
-```
-Run:  
-```
-flatpak run io.github.jeffshee.Hidamari
+```bash
+sudo apt install python3-gi python3-pil gir1.2-gtk-3.0 gir1.2-adw-1 gir1.2-wnck-3.0 gir1.2-gstreamer-1.0 gstreamer1.0-x gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-libav
+git clone https://github.com/victor-trindade/miragem.git
+cd miragem
+./instalar.sh
 ```
 
-### Unofficial package
-These are maintained by the community!
-| Distro     | URL                                     | Maintainer                            |
-|------------|-----------------------------------------|---------------------------------------|
-| Arch Linux | [![AUR](https://img.shields.io/aur/version/hidamari?style=for-the-badge)](https://aur.archlinux.org/packages/hidamari) | None |
+A instalação vale só para o seu usuário. Para remover, rode `./desinstalar.sh`; os seus vídeos ficam onde estão.
 
-## Screenshot 📸
+## Usar
 
-![](https://raw.githubusercontent.com/jeffshee/hidamari/master/res/screenshot-1.png)
-![](https://raw.githubusercontent.com/jeffshee/hidamari/master/res/screenshot-2.png)
-![](https://raw.githubusercontent.com/jeffshee/hidamari/master/res/screenshot-3.png)
+Abra o **Miragem** no menu de aplicativos e clique num vídeo. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari` aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. Nos ajustes dá para ligar o som, a abertura com o computador e o modo leve.
 
-## Please!! 🙏
+Fechar a janela não para o papel de parede. Para parar, desligue a chave no canto superior esquerdo.
 
-Collaboration is welcome! Let's make it better together~  
-Feel free to open an issue if you have any problem or suggestion 🤗  
+## Limites
 
-## Contributors ✨
+- Testado só no GNOME em X11. No Wayland, roda pelo XWayland e não foi testado.
+- Não toca páginas da web nem vídeos de streaming, que o Hidamari toca.
 
-<a href="https://github.com/jeffshee/hidamari/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=jeffshee/hidamari" />
-</a>
+## Créditos
 
-Made with [contributors-img](https://contrib.rocks).  
-Icons made by [Freepik](http://www.freepik.com/) from [Flaticon](https://www.flaticon.com)
+O Miragem é um fork do [Hidamari](https://github.com/jeffshee/hidamari), criado por [Jeff Shee](https://github.com/jeffshee) e [colaboradores](https://github.com/jeffshee/hidamari/graphs/contributors). A ideia, o modo de ficar atrás das janelas e várias soluções vieram de lá, e o histórico do projeto original está preservado neste repositório. Se você precisa de páginas da web ou de streaming no papel de parede, use o Hidamari.
+
+### O que mudou em relação ao Hidamari 3.7
+
+Mudanças feitas a partir de 31 de dezembro de 2026:
+
+- reprodutor refeito em GStreamer, no lugar do VLC, num processo só;
+- correção do acúmulo de reprodutores, memória e conexões de som quando o monitor é detectado de novo;
+- modo leve, repouso com a tela coberta ou bloqueada e pausa por monitor;
+- interface refeita em GTK 4 e libadwaita;
+- remoção das páginas da web, do streaming, do ícone na bandeja e do pacote Flatpak;
+- nome e logo novos.
+
+## Licença
+
+[GPL-3.0 ou posterior](COPYING), a mesma do Hidamari. Hidamari © 2022 Jeff Shee e colaboradores. Modificações do Miragem © 2026 Victor Trindade.

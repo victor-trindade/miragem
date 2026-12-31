@@ -49,18 +49,7 @@ cp -r "$aqui/miragem" "$aqui/dados" "$aqui/miragem.sh" "$aqui/COPYING" "$destino
 rm -rf "$destino/miragem/__pycache__"
 ln -sf "$destino/miragem.sh" "$HOME/.local/bin/miragem"
 cp "$aqui/dados/icones/app.miragem.Miragem.svg" "$dados/icons/hicolor/scalable/apps/"
-cat > "$dados/applications/app.miragem.Miragem.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Miragem
-Comment=Papel de parede em vídeo
-Comment[en]=Video wallpaper
-Exec="$HOME/.local/bin/miragem"
-Icon=app.miragem.Miragem
-Terminal=false
-Categories=GTK;Utility;
-Keywords=wallpaper;video;papel de parede;fundo;
-StartupNotify=true
-EOF
+sed "s|@EXEC@|\"$HOME/.local/bin/miragem\"|" "$aqui/dados/app.miragem.Miragem.desktop.in" \
+    > "$dados/applications/app.miragem.Miragem.desktop"
 update-desktop-database "$dados/applications" 2>/dev/null || true
 echo "Pronto. Abra o Miragem pelo menu de aplicativos."

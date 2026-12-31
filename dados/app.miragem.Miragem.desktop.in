@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Miragem
+Comment=Papéis de parede live e estáticos
+Comment[en]=Video and image wallpapers
+Exec=@EXEC@
+Icon=app.miragem.Miragem
+Terminal=false
+Categories=GTK;Utility;
+Keywords=wallpaper;video;papel de parede;fundo;live;
+StartupNotify=true

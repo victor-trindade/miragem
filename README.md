@@ -17,6 +17,26 @@
 - Sem som, não abre nenhuma conexão com o sistema de áudio.
 - Usa o primeiro quadro do vídeo como imagem de fundo e devolve a sua imagem quando você desliga.
 
+## Por que ele existe
+
+O Miragem nasceu de um problema de verdade. Num dia comum, os áudios e vídeos do navegador pararam de tocar: ficavam presos em 0:00. O navegador não tinha culpa. O Hidamari, que tocava o papel de parede, estava com 21 cópias do mesmo vídeo rodando ao mesmo tempo. Elas ocupavam cerca de 5 GB de memória e 60 das 64 conexões que o sistema de som aceita, e não sobrava lugar para mais ninguém tocar.
+
+A ideia do Hidamari é ótima, e deixar de usar papel de parede em vídeo não era a solução. Daí veio o fork: a mesma ideia, refeita para caber num computador com 8 GB de memória. No caminho, ele virou também uma central para papéis de parede live e estáticos.
+
+### Objetivos
+
+- **Não acumular nada.** Um vídeo por monitor, não importa quantas vezes o monitor desligue e ligue.
+- **Gastar só quando aparece.** Se uma janela cobre o papel de parede, o vídeo para e sai da memória.
+- **Não disputar o som.** Papel de parede sem som não abre conexão de áudio.
+- **Ficar num lugar só.** Vídeos e imagens na mesma biblioteca, com uma janela simples.
+
+### Obstáculos no caminho
+
+- **As cópias do vídeo.** Cada vez que o monitor era detectado de novo, nascia um reprodutor e o antigo continuava vivo. O Miragem fecha o antigo antes de abrir outro, e um teste repete isso 21 vezes.
+- **A memória que não voltava.** Mesmo sem cópias sobrando, ela crescia um pouco a cada religada, porque o sistema guardava pedaços soltos para cada tarefa. Limitar essas reservas segurou o crescimento.
+- **O processador.** Sem a ajuda da placa de vídeo, tocar 1080p a 60 quadros por segundo pesa. O modo leve cria uma cópia mais fácil de tocar, com até 30 quadros.
+- **As barras nas laterais.** O monitor informava um tamanho físico errado, e o vídeo era desenhado com 1800 dos 1920 pixels de largura. O Miragem passou a ignorar essa medida, e daí saíram as opções de encaixe na tela.
+
 ## Quanto ele gasta
 
 Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por segundo), num AMD FX-8350 com Ubuntu 24.04, GNOME em X11 e um monitor. A memória é a PSS, somada entre os processos do programa. O processador é a porcentagem de **um** núcleo.
@@ -36,7 +56,20 @@ A última linha vem de uma falha: a cada vez que o monitor era detectado de novo
 
 ## Instalar
 
-No Ubuntu 24.04 ou mais novo:
+### Pacote .deb
+
+Para Ubuntu 24.04 ou mais novo, e outros sistemas baseados em Debian com libadwaita 1.5 ou mais nova:
+
+1. Baixe o arquivo `.deb` da [versão mais recente](https://github.com/victor-trindade/miragem/releases/latest).
+2. Na pasta onde ele foi salvo, rode:
+
+```bash
+sudo apt install ./miragem_*_all.deb
+```
+
+Para remover: `sudo apt remove miragem`. Desligue o Miragem antes, para o seu papel de parede original voltar.
+
+### Pelo código, sem sudo para o programa
 
 ```bash
 sudo apt install python3-gi python3-pil gir1.2-gtk-3.0 gir1.2-adw-1 gir1.2-wnck-3.0 gir1.2-gstreamer-1.0 gstreamer1.0-x gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly gstreamer1.0-libav

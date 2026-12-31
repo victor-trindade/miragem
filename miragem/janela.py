@@ -31,11 +31,11 @@ def ligar_autostart(ligar):
             os.remove(comum.AUTOSTART)
         return
     os.makedirs(os.path.dirname(comum.AUTOSTART), exist_ok=True)
-    programa = os.path.expanduser("~/.local/bin/miragem")
+    programa = os.path.join(os.path.dirname(comum.DADOS), "miragem.sh")
     with open(comum.AUTOSTART, "w", encoding="utf-8") as f:
         f.write(
             "[Desktop Entry]\nType=Application\nName=Miragem\n"
-            f'Exec="{programa}" --motor\nIcon={comum.APP_ID}\nNoDisplay=true\n'
+            f'Exec="{programa}" --motor\nTryExec={programa}\nIcon={comum.APP_ID}\nNoDisplay=true\n'
             "X-GNOME-Autostart-Delay=3\n"
         )
 

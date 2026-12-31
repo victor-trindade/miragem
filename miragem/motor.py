@@ -207,8 +207,10 @@ class TelaVideo(Moldura):
             return
         self.montando = True
         self.saida = criar_saida_de_video()
-        if self.saida.find_property("force-aspect-ratio"):
-            self.saida.set_property("force-aspect-ratio", False)
+        # O corte já deixa o vídeo na proporção do monitor. Sem isto, a saída usa o tamanho
+        # físico informado pela tela, muitas vezes errado, e deixa barras nas laterais.
+        if self.saida.find_property("pixel-aspect-ratio"):
+            Gst.util_set_object_arg(self.saida, "pixel-aspect-ratio", "1/1")
         # Quadros atrasados são descartados em vez de acumular.
         self.saida.set_property("qos", True)
         _gstvideo.gst_video_overlay_set_window_handle(
@@ -220,6 +222,8 @@ class TelaVideo(Moldura):
         t.set_property("flags", COM_SOM if self.som else SEM_SOM)
         t.set_property("volume", (self.volume / 100) ** 3)
         t.set_property("video-sink", self.saida)
+        # No playbin, e não na saída: ele repassa o próprio valor para a saída.
+        t.set_property("force-aspect-ratio", False)
         if self.corte:
             t.set_property("video-filter", self.corte)
         t.connect("deep-element-added", self._ao_criar_elemento)

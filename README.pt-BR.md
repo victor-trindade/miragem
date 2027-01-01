@@ -5,9 +5,15 @@
 
 ![Janela do Miragem](imagens/janela.png)
 
+## Por que ele existe
+
+O Miragem nasceu de um bug no [Hidamari](https://github.com/jeffshee/hidamari) 3.7: quando o monitor desliga e liga de novo, um reprodutor novo é criado e o anterior continua aberto, somando memória a cada vez ([issue 290](https://github.com/jeffshee/hidamari/issues/290)). No computador onde o fork começou, foram 21 reprodutores e cerca de 5 GB depois de horas de uso.
+
+O Miragem encerra o reprodutor anterior antes de abrir outro. Em um [teste](testes/teste_monitores.py) com 21 religadas simuladas, a memória ficou estável.
+
 ## Leve na memória
 
-Tocando o mesmo vídeo no mesmo computador, o Miragem usou cerca de um quarto da memória do Hidamari, o projeto que deu origem a ele:
+Tocando o mesmo vídeo no mesmo computador, o Miragem usou cerca de um quarto da memória do Hidamari. Esta é a comparação em uso normal, sem o bug:
 
 | Tocando um vídeo 1080p de 60 quadros por segundo | Memória | Processador |
 |---|---|---|

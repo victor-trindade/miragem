@@ -142,6 +142,52 @@ msgid "See usage"
 msgstr "Ver o consumo"
 
 #: miragem/janela.py
+msgid "See"
+msgstr "Ver"
+
+#: miragem/janela.py
+msgid "The wallpaper in use is no longer on this computer. Choose another one"
+msgstr "O papel de parede em uso não está mais neste computador. Escolha outro"
+
+#: miragem/janela.py
+msgid "Search by name"
+msgstr "Buscar por nome"
+
+#: miragem/janela.py
+msgid "No wallpaper with this name or category"
+msgstr "Nenhum papel de parede com esse nome ou categoria"
+
+#: miragem/janela.py
+msgid "See why"
+msgstr "Ver o motivo"
+
+#: miragem/janela.py
+msgid "They are animations made to run inside the Wallpaper Engine program itself. Miragem plays the ones that are videos."
+msgstr "São animações feitas para rodar dentro do próprio programa Wallpaper Engine. O Miragem toca os que são vídeo."
+
+#: miragem/janela.py
+msgid "All categories"
+msgstr "Todas"
+
+#: miragem/janela.py
+msgid "1 wallpaper is not shown because it only works in Wallpaper Engine"
+msgstr "1 wallpaper não aparece porque só funciona no Wallpaper Engine"
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "{number} wallpapers are not shown because they only work in Wallpaper Engine"
+msgstr "{number} wallpapers não aparecem porque só funcionam no Wallpaper Engine"
+
+#: miragem/janela.py
+msgid "We found 1 Wallpaper Engine video"
+msgstr "Encontramos 1 vídeo do Wallpaper Engine"
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "We found {number} Wallpaper Engine videos"
+msgstr "Encontramos {number} vídeos do Wallpaper Engine"
+
+#: miragem/janela.py
 msgid "Usage"
 msgstr "Consumo"
 
@@ -511,3 +557,99 @@ msgstr "não há decodificador para esta placa, ou falta o driver VA-API dela"
 #, python-format
 msgid "decoding on the card turned off: %s"
 msgstr "decodificação na placa desligada: %s"
+
+#: miragem/steam.py
+msgid "Abstract"
+msgstr "Abstrato"
+
+#: miragem/steam.py
+msgid "Animals"
+msgstr "Animais"
+
+#: miragem/steam.py
+msgid "Anime"
+msgstr "Anime"
+
+#: miragem/steam.py
+msgid "Cartoon"
+msgstr "Desenho"
+
+#: miragem/steam.py
+msgid "CGI"
+msgstr "CGI"
+
+#: miragem/steam.py
+msgid "Cyberpunk"
+msgstr "Cyberpunk"
+
+#: miragem/steam.py
+msgid "Fantasy"
+msgstr "Fantasia"
+
+#: miragem/steam.py
+msgid "Games"
+msgstr "Jogos"
+
+#: miragem/steam.py
+msgid "Girls"
+msgstr "Garotas"
+
+#: miragem/steam.py
+msgid "Guys"
+msgstr "Garotos"
+
+#: miragem/steam.py
+msgid "Landscape"
+msgstr "Paisagem"
+
+#: miragem/steam.py
+msgid "Medieval"
+msgstr "Medieval"
+
+#: miragem/steam.py
+msgid "Memes"
+msgstr "Memes"
+
+#: miragem/steam.py
+msgid "MMD"
+msgstr "MMD"
+
+#: miragem/steam.py
+msgid "Music"
+msgstr "Música"
+
+#: miragem/steam.py
+msgid "Nature"
+msgstr "Natureza"
+
+#: miragem/steam.py
+msgid "Pixel art"
+msgstr "Pixel art"
+
+#: miragem/steam.py
+msgid "Relaxing"
+msgstr "Relaxante"
+
+#: miragem/steam.py
+msgid "Retro"
+msgstr "Retrô"
+
+#: miragem/steam.py
+msgid "Sci-Fi"
+msgstr "Ficção científica"
+
+#: miragem/steam.py
+msgid "Sports"
+msgstr "Esportes"
+
+#: miragem/steam.py
+msgid "Technology"
+msgstr "Tecnologia"
+
+#: miragem/steam.py
+msgid "Television"
+msgstr "Televisão"
+
+#: miragem/steam.py
+msgid "Vehicles"
+msgstr "Veículos"

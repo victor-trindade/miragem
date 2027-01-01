@@ -17,6 +17,7 @@
 - Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
 - Encaixa na tela de três jeitos: preencher (corta a sobra), ajustar à tela (mostra inteiro, com barras) ou esticar.
 - Aceita um papel de parede diferente em cada monitor.
+- Mostra os vídeos do Wallpaper Engine que a Steam já baixou, numa aba **Steam** com busca e categorias.
 - No **modo leve**, toca uma cópia do vídeo com até 30 quadros por segundo, no tamanho do seu monitor. A cópia é criada uma vez, e o arquivo original não muda.
 - Fala português e inglês, conforme o idioma do sistema.
 - Sem som, não abre nenhuma conexão com o sistema de áudio.
@@ -105,6 +106,14 @@ Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. O 
 
 Fechar a janela não para o papel de parede. Para parar, desligue a chave no canto superior esquerdo.
 
+### Vídeos do Wallpaper Engine
+
+Se você usa o Wallpaper Engine e a Steam já baixou wallpapers neste computador, o Miragem os encontra sozinho e mostra uma aba **Steam**. Não há nada para configurar nem login. Os arquivos da Steam são só lidos: nada é copiado, movido ou alterado, e o que for baixado depois aparece sozinho.
+
+Só os wallpapers em vídeo tocam aqui. Os outros precisam do próprio programa Wallpaper Engine, e a aba diz quantos ficaram de fora.
+
+![Aba Steam, com wallpapers de exemplo](imagens/steam.png)
+
 ### Decodificar na placa de vídeo
 
 Vem desligado, porque poupa pouco processador e custa memória e energia. Numa GTX 970, a placa ficou em cerca de 48 W tocando o vídeo por ela, entre 25 e 49 W tocando pelo processador e em 20 W com o vídeo em pausa. Para usar, ligue **Decodificar na placa de vídeo** nos ajustes.
@@ -131,6 +140,7 @@ O idioma segue o do sistema: português para quem usa o sistema em português e 
 ## Limites
 
 - A decodificação na placa foi testada só em NVIDIA. Em Intel e AMD, por VA-API, ainda não foi testada.
+- A aba Steam foi testada com arquivos de exemplo no formato do Wallpaper Engine, ainda não com uma coleção de verdade.
 - No GNOME, o ícone da bandeja precisa da extensão AppIndicator, que já vem no Ubuntu.
 - Testado só no GNOME em X11. No Wayland, roda pelo XWayland e não foi testado.
 - Sem Xv nem OpenGL, a opção Esticar mostra barras no vídeo.

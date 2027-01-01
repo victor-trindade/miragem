@@ -145,6 +145,52 @@ msgid "See usage"
 msgstr ""
 
 #: miragem/janela.py
+msgid "See"
+msgstr ""
+
+#: miragem/janela.py
+msgid "The wallpaper in use is no longer on this computer. Choose another one"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Search by name"
+msgstr ""
+
+#: miragem/janela.py
+msgid "No wallpaper with this name or category"
+msgstr ""
+
+#: miragem/janela.py
+msgid "See why"
+msgstr ""
+
+#: miragem/janela.py
+msgid "They are animations made to run inside the Wallpaper Engine program itself. Miragem plays the ones that are videos."
+msgstr ""
+
+#: miragem/janela.py
+msgid "All categories"
+msgstr ""
+
+#: miragem/janela.py
+msgid "1 wallpaper is not shown because it only works in Wallpaper Engine"
+msgstr ""
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "{number} wallpapers are not shown because they only work in Wallpaper Engine"
+msgstr ""
+
+#: miragem/janela.py
+msgid "We found 1 Wallpaper Engine video"
+msgstr ""
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "We found {number} Wallpaper Engine videos"
+msgstr ""
+
+#: miragem/janela.py
 msgid "Usage"
 msgstr ""
 
@@ -513,4 +559,100 @@ msgstr ""
 #: miragem/placa.py
 #, python-format
 msgid "decoding on the card turned off: %s"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Abstract"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Animals"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Anime"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Cartoon"
+msgstr ""
+
+#: miragem/steam.py
+msgid "CGI"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Cyberpunk"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Fantasy"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Games"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Girls"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Guys"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Landscape"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Medieval"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Memes"
+msgstr ""
+
+#: miragem/steam.py
+msgid "MMD"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Music"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Nature"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Pixel art"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Relaxing"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Retro"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Sci-Fi"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Sports"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Technology"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Television"
+msgstr ""
+
+#: miragem/steam.py
+msgid "Vehicles"
 msgstr ""

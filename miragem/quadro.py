@@ -11,10 +11,6 @@ Roda em processo próprio, que termina logo, para o motor e a janela não carreg
 import os
 import sys
 
-import gi
-
-gi.require_version("Gst", "1.0")
-from gi.repository import Gst
 from PIL import Image, ImageOps
 
 from miragem import comum
@@ -25,7 +21,18 @@ def eh_preto(imagem):
     return imagem.resize((64, 36), Image.BOX).convert("L").getextrema()[1] < 24
 
 
+def _gst():
+    """Só para vídeo: uma miniatura de imagem sai em menos da metade do tempo sem ele."""
+    import gi
+
+    gi.require_version("Gst", "1.0")
+    from gi.repository import Gst
+
+    return Gst
+
+
 def _amostrar(tocador):
+    Gst = _gst()
     amostra = tocador.emit(
         "convert-sample",
         Gst.Caps.from_string("video/x-raw,format=RGB,pixel-aspect-ratio=1/1"),
@@ -41,6 +48,7 @@ def _amostrar(tocador):
 
 
 def ler_quadro(video, miniatura, claro=False):
+    Gst = _gst()
     Gst.init(None)
     tocador = Gst.ElementFactory.make("playbin", None)
     tocador.set_property("uri", Gst.filename_to_uri(video))
@@ -73,7 +81,7 @@ def ler_quadro(video, miniatura, claro=False):
 
 
 def gerar(arquivo, saida, largura=0, claro=False):
-    if comum.eh_imagem(arquivo):
+    if comum.eh_imagem(arquivo) or arquivo.lower().endswith(".gif"):  # prévias da Steam
         imagem = Image.open(arquivo)
         if largura:
             imagem.draft("RGB", (largura, largura))  # lê o JPEG já reduzido

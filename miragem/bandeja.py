@@ -13,7 +13,7 @@ import sys
 
 from gi.repository import Gio, GLib
 
-from miragem import comum
+from miragem import comum, steam
 from miragem.idioma import _
 
 log = logging.getLogger("miragem")
@@ -145,9 +145,12 @@ class Bandeja:
         config = comum.ler_config()
         # Congela a lista: o clique chega pelo número do item.
         self.papeis = comum.listar_papeis(config)
+        da_steam = steam.eh_da_steam(config["papel"])
+        if da_steam:  # da Steam, só o que está em uso: podem ser centenas
+            self.papeis.insert(0, config["papel"])
         itens = {
             ABRIR: ({"label": _("Open Miragem")}, []),
-            PROXIMO: ({"label": _("Next wallpaper"), "enabled": len(self.papeis) > 1}, []),
+            PROXIMO: ({"label": _("Next wallpaper"), "enabled": da_steam or len(self.papeis) > 1}, []),
             TROCAR: (
                 {"label": _("Choose wallpaper"), "children-display": "submenu",
                  "enabled": bool(self.papeis)},
@@ -165,13 +168,17 @@ class Bandeja:
         for i, papel in enumerate(self.papeis):
             tipo = "" if comum.eh_estatico(config, papel) else "  (Live)"
             itens[PRIMEIRO_PAPEL + i] = ({
-                "label": comum.nome_do_arquivo(papel) + tipo,
+                "label": self._nome(papel).replace("_", "__") + tipo,
                 "toggle-type": "radio",
                 "toggle-state": int(papel == config["papel"]),
             }, [])
         ordem = [ABRIR, VOLTAR, PAUSAR, PROXIMO, TROCAR, SEPARADOR, OCULTAR, DESLIGAR]
         itens[RAIZ] = ({"children-display": "submenu"}, [i for i in ordem if i in itens])
         return itens
+
+    @staticmethod
+    def _nome(papel):
+        return steam.titulo(papel) or comum.nome_do_arquivo(papel)
 
     @staticmethod
     def _variantes(propriedades):
@@ -225,8 +232,11 @@ class Bandeja:
             self.atualizar()
         elif numero == PROXIMO and self.papeis:
             atual = comum.ler_config()["papel"]
-            indice = self.papeis.index(atual) + 1 if atual in self.papeis else 0
-            self._usar(self.papeis[indice % len(self.papeis)])
+            lista = self.papeis
+            if steam.eh_da_steam(atual):
+                lista = [i.video for i in steam.ler()[0]] or lista
+            indice = lista.index(atual) + 1 if atual in lista else 0
+            self._usar(lista[indice % len(lista)])
         elif numero == VOLTAR:
             config = comum.ler_config()
             mudar_config(parados=[v for v in config["parados"] if v != config["papel"]])

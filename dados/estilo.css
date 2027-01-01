@@ -45,3 +45,5 @@ flowbox.videos > flowboxchild { padding: 0; background: none; border-radius: 14p
 }
 .pausa:hover { background: #ff4f8b; }
 .pausa:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.categorias flowboxchild { padding: 0; min-width: 0; }
+.categorias button { border-radius: 99px; padding: 4px 14px; min-height: 0; }

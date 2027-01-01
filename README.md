@@ -17,6 +17,7 @@
 - Pauses when a maximized or full screen window covers the monitor, or when the screen is locked. After 10 seconds paused, it releases the video from memory.
 - Fits the screen in three ways: fill (crops the excess), fit (shows everything, with bars) or stretch.
 - Accepts a different wallpaper on each monitor.
+- Shows the Wallpaper Engine videos that Steam has already downloaded, in a **Steam** tab with search and categories.
 - In **light mode**, plays a copy of the video at up to 30 frames per second, at the size of your monitor. The copy is created once, and the original file is not changed.
 - Speaks English and Portuguese, following the system language.
 - With sound off, opens no connection to the audio system.
@@ -105,6 +106,14 @@ Open **Miragem** from the applications menu and click a video or an image. Mirag
 
 Closing the window does not stop the wallpaper. To stop it, turn off the switch in the top left corner.
 
+### Wallpaper Engine videos
+
+If you use Wallpaper Engine and Steam has already downloaded wallpapers to this computer, Miragem finds them by itself and shows a **Steam** tab. There is nothing to set up and no login. Steam's files are only read: nothing is copied, moved or changed, and new downloads show up by themselves.
+
+Only wallpapers that are videos play here. The others need the Wallpaper Engine program itself, and the tab says how many were left out.
+
+![Steam tab, with sample wallpapers](imagens/en/steam.png)
+
 ### Decoding on the graphics card
 
 It is off by default, because it saves little processor time and costs memory and power. On a GTX 970, the card drew about 48 W playing the video on the card, between 25 and 49 W playing on the processor, and 20 W with the video paused. To use it, turn on **Decode on the graphics card** in the settings.
@@ -131,6 +140,7 @@ The language follows your system: Portuguese on systems in Portuguese, and Engli
 ## Limits
 
 - Decoding on the card was tested only on NVIDIA. On Intel and AMD, through VA-API, it has not been tested yet.
+- The Steam tab was tested with sample files in the Wallpaper Engine format, not yet with a real collection.
 - On GNOME, the tray icon needs the AppIndicator extension, which already comes with Ubuntu.
 - Tested only on GNOME on X11. On Wayland it runs through XWayland and has not been tested.
 - Without Xv or OpenGL, the Stretch option shows bars on the video.

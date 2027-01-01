@@ -59,6 +59,7 @@ PADRAO = {
     "papel": "",  # vídeo ou imagem dos monitores sem escolha própria
     "monitores": {},  # conector -> vídeo ou imagem
     "pastas": [],  # pastas fora de ~/Miragem que já foram lidas
+    "aviso_steam": False,  # já contou que achou os vídeos da Steam
     "extras": [],  # arquivos adicionados de fora das pastas
     "mudo": True,
     "volume": 50,

@@ -28,6 +28,8 @@ jobs:
       - name: Instalar
         run: |
           sudo apt-get install -y --no-install-recommends ./dist/*.deb xvfb x11-utils gstreamer1.0-tools dbus-x11 libglib2.0-bin
+      - name: Testar a leitura da Steam
+        run: python3 testes/teste_steam.py
       - name: Testar o pacote instalado
         run: xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- testes/teste_pacote.sh
       - name: Remover

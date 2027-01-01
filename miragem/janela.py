@@ -7,6 +7,7 @@ Fechar a janela encerra este processo inteiro, e o motor continua sozinho.
 import os
 import subprocess
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 import gi
@@ -15,9 +16,11 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
-from miragem import VERSAO, comum
+from miragem import VERSAO, comum, steam
 from miragem.consumo import SEGUNDOS, Medidor, TelaConsumo, porcento
 from miragem.idioma import _
+
+CATEGORIAS_A_VISTA = 12
 
 HIDAMARI = "https://github.com/jeffshee/hidamari"
 MIRAGEM = "https://github.com/victor-trindade/miragem"
@@ -45,9 +48,11 @@ def ligar_autostart(ligar):
 class Cartao(Gtk.Box):
     """Um vídeo ou imagem da grade: miniatura, nome e selo de escolhido."""
 
-    def __init__(self, papel):
+    def __init__(self, papel, item=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        self.papel = papel
+        self.papel, self.item = papel, item  # item: dados da Steam
+        nome = item.titulo if item else comum.nome_do_arquivo(papel)
+        self.busca = steam.sem_acento(nome)
         self.add_css_class("cartao")
         self.set_cursor(Gdk.Cursor.new_from_name("pointer"))
         self.imagem = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
@@ -71,12 +76,12 @@ class Cartao(Gtk.Box):
         camada.add_overlay(self.aviso)
         self.append(camada)
         rotulo = Gtk.Label(
-            label=comum.nome_do_arquivo(papel), ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=22,
+            label=nome, ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=22,
             margin_bottom=3, margin_start=4, margin_end=4,
         )
         rotulo.add_css_class("nome")
         self.append(rotulo)
-        self.set_tooltip_text(comum.nome_do_arquivo(papel))
+        self.set_tooltip_text(nome)
 
     def por_tipo(self, estatico):
         """Diz se o tipo mudou."""
@@ -115,8 +120,12 @@ class Janela(Adw.ApplicationWindow):
         self.onde = ""
         self.medidor = Medidor()
         self.pendente = self.pausado = False
-        self.filtro = None
+        self.filtro = self.categoria = None
+        self.itens_steam, self.de_fora = [], 0
+        self.pastas_steam = []
         self.virando = set()
+        self.capas_pedidas = set()
+        self.procurado = ""
         self.menu = None  # opções abertas pelo botão direito
         self.espera_pastas = 0
         comum.criar_pastas()
@@ -126,6 +135,7 @@ class Janela(Adw.ApplicationWindow):
             comum.gravar_json(comum.CONFIG, self.config)
         self._montar()
         self._recarregar()
+        self._ler_steam()
 
         self.vigias = [
             Gio.bus_watch_name(
@@ -166,6 +176,12 @@ class Janela(Adw.ApplicationWindow):
         adicionar.connect("clicked", self._escolher_arquivos)
         barra.pack_end(adicionar)
 
+        self.achados = Adw.Banner(button_label=_("See"))
+        self.achados.connect("button-clicked", lambda *_x: self.abas["steam"].set_active(True))
+        self.sumiu = Adw.Banner(
+            title=_("The wallpaper in use is no longer on this computer. Choose another one")
+        )
+
         # Destaque com o vídeo em uso.
         self.capa = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
         self.capa.set_overflow(Gtk.Overflow.HIDDEN)
@@ -203,12 +219,17 @@ class Janela(Adw.ApplicationWindow):
         filtros = Gtk.Box(valign=Gtk.Align.CENTER)
         filtros.add_css_class("linked")
         primeiro = None
-        for texto, filtro in ((_("All"), None), (_("Live"), "live"), (_("Static"), "estatico")):
+        self.abas = {}
+        for texto, filtro in (
+            (_("All"), None), (_("Live"), "live"), (_("Static"), "estatico"), ("Steam", "steam"),
+        ):
             opcao = Gtk.ToggleButton(label=texto, group=primeiro, active=primeiro is None)
             opcao.connect("toggled", self._filtrar, filtro)
             primeiro = primeiro or opcao
+            self.abas[filtro] = opcao
             filtros.append(opcao)
         cabecalho.append(filtros)
+        self.abas["steam"].set_visible(False)
         self.seletor = Gtk.DropDown(valign=Gtk.Align.CENTER, tooltip_text=_("Where to apply"))
         self.seletor.connect("notify::selected", self._trocou_monitor)
         cabecalho.append(self.seletor)
@@ -244,7 +265,11 @@ class Janela(Adw.ApplicationWindow):
             orientation=Gtk.Orientation.VERTICAL, spacing=14,
             margin_top=6, margin_bottom=24, margin_start=20, margin_end=20,
         )
-        for item in (self.destaque, cabecalho, self.grade, self.vazio):
+        self._montar_steam()
+        for item in (
+            self.destaque, cabecalho, self.ferramentas, self.grade, self.nada_achado,
+            self.so_no_engine, self.vazio,
+        ):
             conteudo.append(item)
         rolagem = Gtk.ScrolledWindow(
             hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
@@ -258,6 +283,8 @@ class Janela(Adw.ApplicationWindow):
         vista = Adw.ToolbarView(content=self._montar_painel(rolagem))
         vista.add_top_bar(barra)
         vista.add_bottom_bar(self.consumo)
+        vista.add_top_bar(self.achados)
+        vista.add_top_bar(self.sumiu)
         self.avisos = Adw.ToastOverlay(child=vista)
         self.set_content(self.avisos)
 
@@ -279,7 +306,114 @@ class Janela(Adw.ApplicationWindow):
         teclado = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         teclado.connect("key-pressed", lambda _c, t, *_: t == Gdk.KEY_Escape and self._fechar_menu())
         self.add_controller(teclado)
-        self.connect("notify::is-active", lambda *_: self.is_active() or self._fechar_menu())
+        self.connect("notify::is-active", lambda *_: self._foco_mudou())
+
+    def _montar_steam(self):
+        """Busca, categorias e a explicação do que ficou de fora; só na aba Steam."""
+        self.ferramentas = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False)
+        self.busca = Gtk.SearchEntry(placeholder_text=_("Search by name"))
+        self.busca.connect("search-changed", lambda *_x: self._filtrar_de_novo())
+        self.ferramentas.append(self.busca)
+        self.categorias = Gtk.FlowBox(
+            selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=30,
+            column_spacing=2, row_spacing=2,
+        )
+        self.categorias.add_css_class("categorias")
+        self.ferramentas.append(self.categorias)
+        self.nada_achado = Gtk.Label(label=_("No wallpaper with this name or category"), visible=False)
+        self.nada_achado.add_css_class("dim-label")
+
+        self.so_no_engine = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, visible=False)
+        self.texto_de_fora = Gtk.Button(halign=Gtk.Align.CENTER, tooltip_text=_("See why"))
+        self.texto_de_fora.add_css_class("flat")
+        self.texto_de_fora.add_css_class("nota")
+        explicacao = Gtk.Revealer(child=Gtk.Label(
+            label=_(
+                "They are animations made to run inside the Wallpaper Engine program itself. "
+                "Miragem plays the ones that are videos."
+            ),
+            wrap=True, justify=Gtk.Justification.CENTER,
+        ))
+        explicacao.get_child().add_css_class("nota")
+        self.texto_de_fora.connect(
+            "clicked", lambda *_x: explicacao.set_reveal_child(not explicacao.get_reveal_child())
+        )
+        self.so_no_engine.append(self.texto_de_fora)
+        self.so_no_engine.append(explicacao)
+
+    # --- Steam ---
+
+    def _ler_steam(self):
+        """Lê fora da linha principal: a biblioteca pode ser grande e estar num disco lento."""
+        def ler():
+            pastas = steam.pastas()
+            return pastas, steam.ler() if pastas else ([], 0)
+
+        self.fila.submit(lambda: GLib.idle_add(self._steam_lida, *ler()))
+
+    def _steam_lida(self, pastas, leitura):
+        if pastas != self.pastas_steam:
+            self.pastas_steam = pastas
+            self._vigiar_de_novo()
+        itens, de_fora = leitura
+        if (itens, de_fora) != (self.itens_steam, self.de_fora):
+            self.itens_steam, self.de_fora = itens, de_fora
+            self._mostrar_steam()
+            self._recarregar()
+        return GLib.SOURCE_REMOVE
+
+    def _mostrar_steam(self):
+        quantos = len(self.itens_steam)
+        self.abas["steam"].set_visible(quantos > 0)
+        if not quantos and self.filtro == "steam":
+            self.abas[None].set_active(True)
+        contagem = Counter(c for i in self.itens_steam for c in i.categorias)
+        if self.categoria not in contagem:
+            self.categoria = None
+        self.categorias.remove_all()
+        primeiro = None
+        for nome in (None, *(c for c, _n in contagem.most_common(CATEGORIAS_A_VISTA))):
+            botao = Gtk.ToggleButton(label=nome or _("All categories"), group=primeiro)
+            botao.set_active(nome == self.categoria)
+            botao.connect("toggled", self._escolher_categoria, nome)
+            primeiro = primeiro or botao
+            self.categorias.append(botao)
+        self.categorias.set_visible(bool(contagem))
+        self.texto_de_fora.set_label(
+            _("1 wallpaper is not shown because it only works in Wallpaper Engine") if self.de_fora == 1
+            else _("{number} wallpapers are not shown because they only work in Wallpaper Engine").format(
+                number=self.de_fora
+            )
+        )
+        if quantos and not self.config["aviso_steam"]:
+            self.achados.set_title(
+                _("We found 1 Wallpaper Engine video") if quantos == 1
+                else _("We found {number} Wallpaper Engine videos").format(number=quantos)
+            )
+            self.achados.set_revealed(True)
+            self.config = {**comum.ler_config(), "aviso_steam": True}
+            comum.gravar_json(comum.CONFIG, self.config)
+        self._mostrar_ferramentas()
+
+    def _escolher_categoria(self, botao, nome):
+        if botao.get_active():
+            self.categoria = nome
+            self._filtrar_de_novo()
+
+    def _mostrar_ferramentas(self):
+        na_steam = self.filtro == "steam"
+        self.ferramentas.set_visible(na_steam)
+        self.so_no_engine.set_visible(na_steam and self.de_fora > 0)
+        if na_steam:
+            self.achados.set_revealed(False)
+        self._filtrar_de_novo()
+
+    def _filtrar_de_novo(self):
+        self.procurado = steam.sem_acento(self.busca.get_text().strip())
+        self.grade.invalidate_filter()
+        self.nada_achado.set_visible(
+            self.filtro == "steam" and not any(map(self._serve, self.cartoes))
+        )
 
     def _montar_painel(self, conteudo):
         """Painel lateral com o menu; cada item abre ali mesmo, sem outra janela."""
@@ -364,8 +498,9 @@ class Janela(Adw.ApplicationWindow):
         self._fechar_menu()
         self.grade.remove_all()
         self.cartoes = []
-        for papel in comum.listar_papeis(self.config):
-            cartao = Cartao(papel)
+        da_steam = {i.video: i for i in self.itens_steam}
+        for papel in dict.fromkeys([*comum.listar_papeis(self.config), *da_steam]):
+            cartao = Cartao(papel, da_steam.get(papel))
             cartao.por_tipo(comum.eh_estatico(self.config, papel))
             clique = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
             clique.connect("pressed", self._menu_do_cartao, cartao)
@@ -380,7 +515,7 @@ class Janela(Adw.ApplicationWindow):
     def _vigiar_pastas(self):
         """Arquivo que entra ou sai das pastas aparece ou some da biblioteca sozinho."""
         vigias = []
-        for pasta in comum.pastas(self.config):
+        for pasta in (*comum.pastas(self.config), *self.pastas_steam):
             vigia = Gio.File.new_for_path(pasta).monitor_directory(
                 Gio.FileMonitorFlags.WATCH_MOVES, None
             )
@@ -396,21 +531,32 @@ class Janela(Adw.ApplicationWindow):
 
     def _reler_pastas(self):
         self.espera_pastas = 0
+        self._vigiar_de_novo()  # pode haver subpasta nova
+        self._recarregar()
+        self._ler_steam()
+        return GLib.SOURCE_REMOVE
+
+    def _vigiar_de_novo(self):
         for vigia in self.vigias_pastas:
             vigia.cancel()
-        self.vigias_pastas = self._vigiar_pastas()  # pode haver subpasta nova
-        self._recarregar()
-        return GLib.SOURCE_REMOVE
+        self.vigias_pastas = self._vigiar_pastas()
 
     def _filtrar(self, botao, filtro):
         if botao.get_active():
             self.filtro = filtro
-            self.grade.invalidate_filter()
+            self._mostrar_ferramentas()
 
     def _passa_no_filtro(self, filho):
+        return self._serve(filho.get_child())
+
+    def _serve(self, cartao):
         if self.filtro is None:
             return True
-        return filho.get_child().estatico == (self.filtro == "estatico")
+        if self.filtro == "steam":
+            return cartao.item is not None and self.procurado in cartao.busca and (
+                self.categoria is None or self.categoria in cartao.item.categorias
+            )
+        return cartao.estatico == (self.filtro == "estatico")
 
     # --- miniaturas (fora da linha principal) ---
 
@@ -423,13 +569,25 @@ class Janela(Adw.ApplicationWindow):
         return comum.caminho_imagem(comum.DIR_CACHE, papel)
 
     def _miniatura(self, cartao):
-        imagem = self._imagem_de(cartao.papel)
+        if cartao.get_parent() is None:
+            return  # a grade foi refeita, e o cartão novo tem o seu próprio pedido
+        imagem, origem, largura = self._imagem_de(cartao.papel), cartao.papel, "960"
+        if cartao.item and cartao.item.previa and not (imagem and os.path.exists(imagem)):
+            origem, largura = cartao.item.previa, "480"  # mais rápido do que abrir o vídeo
+            imagem = comum.caminho_imagem(comum.DIR_CACHE, origem)
         if imagem and not os.path.exists(imagem):
             subprocess.run(
-                comum.comando("quadro", cartao.papel, imagem, "960"),
+                comum.comando("quadro", origem, imagem, largura),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False,
             )
         GLib.idle_add(self._por_miniatura, cartao, imagem)
+
+    def _fazer_capa(self, papel, imagem):
+        subprocess.run(
+            comum.comando("quadro", papel, imagem, "960"),
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False,
+        )
+        GLib.idle_add(lambda: self._refletir() and False)
 
     def _por_miniatura(self, cartao, imagem):
         if imagem and os.path.exists(imagem):
@@ -457,10 +615,16 @@ class Janela(Adw.ApplicationWindow):
         self.voltar.set_visible(existe and atual in self.config["parados"])
         self.destaque.set_visible(existe)
         if existe:
-            self.titulo.set_label(comum.nome_do_arquivo(atual))
+            self.titulo.set_label(steam.titulo(atual) or comum.nome_do_arquivo(atual))
             imagem = self._imagem_de(atual)
             if imagem and os.path.exists(imagem):
                 self.capa.set_filename(imagem)
+            elif imagem and steam.eh_da_steam(atual) and imagem not in self.capas_pedidas:
+                # O cartão mostra a prévia, que é pequena; aqui vai um quadro do vídeo.
+                self.capas_pedidas.add(imagem)
+                self.capa.set_filename(None)
+                self.fila.submit(self._fazer_capa, atual, imagem)
+        self.sumiu.set_revealed(self.config["ativo"] and bool(atual) and not existe)
         self._mostrar_estado()
 
     def _chamar_motor(self, metodo, ao_responder=None):
@@ -695,6 +859,12 @@ class Janela(Adw.ApplicationWindow):
 
     def _avisar(self, texto):
         self.avisos.add_toast(Adw.Toast(title=texto))
+
+    def _foco_mudou(self):
+        if not self.is_active():
+            self._fechar_menu()
+        elif self.pastas_steam != steam.pastas():  # instalou a Steam ou ligou outro disco
+            self._ler_steam()
 
     def _fechar_menu(self):
         """Devolve False para o evento seguir adiante quando não havia menu."""

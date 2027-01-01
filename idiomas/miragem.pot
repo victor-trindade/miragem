@@ -265,7 +265,15 @@ msgid "Videos and images"
 msgstr ""
 
 #: miragem/janela.py
+msgid "The file chooser did not open. Drag the files onto this window"
+msgstr ""
+
+#: miragem/janela.py
 msgid "Only videos and JPG, PNG or WebP images can be added"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Already in the library"
 msgstr ""
 
 #: miragem/janela.py

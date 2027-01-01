@@ -262,8 +262,16 @@ msgid "Videos and images"
 msgstr "Vídeos e imagens"
 
 #: miragem/janela.py
+msgid "The file chooser did not open. Drag the files onto this window"
+msgstr "O seletor de arquivos não abriu. Arraste os arquivos para esta janela"
+
+#: miragem/janela.py
 msgid "Only videos and JPG, PNG or WebP images can be added"
 msgstr "Só dá para adicionar vídeos e imagens JPG, PNG ou WebP"
+
+#: miragem/janela.py
+msgid "Already in the library"
+msgstr "Já está na biblioteca"
 
 #: miragem/janela.py
 msgid "Use as wallpaper"

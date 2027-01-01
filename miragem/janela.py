@@ -612,7 +612,7 @@ class Janela(Adw.ApplicationWindow):
                 parados = [v for v in comum.ler_config()["parados"] if v != video and os.path.isfile(v)]
                 self._usar(video, parados=[*parados, video])
             else:
-                self.avisos.add_toast(Adw.Toast(title=_("Could not take the image from this video")))
+                self._avisar(_("Could not take the image from this video"))
             return GLib.SOURCE_REMOVE
 
         self.fila.submit(lambda: GLib.idle_add(terminou, comum.gerar_quadro_parado(video)))
@@ -620,7 +620,7 @@ class Janela(Adw.ApplicationWindow):
     def _voltar_ao_video(self, video):
         self._usar(video, parados=[v for v in comum.ler_config()["parados"] if v != video])
 
-    def _escolher_arquivos(self, *_):
+    def _escolher_arquivos(self, *_evento):
         filtro = Gtk.FileFilter(name=_("Videos and images"))
         for extensao in comum.VIDEOS + comum.IMAGENS:
             filtro.add_suffix(extensao[1:])
@@ -630,14 +630,17 @@ class Janela(Adw.ApplicationWindow):
     def _escolheu(self, dialogo, resultado):
         try:
             self._adicionar(list(dialogo.open_multiple_finish(resultado)))
-        except GLib.Error:
-            pass  # cancelou
+        except GLib.Error as e:
+            if e.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
+                return  # a pessoa fechou sem escolher
+            print(f"miragem: {e.message}", file=sys.stderr)
+            self._avisar(_("The file chooser did not open. Drag the files onto this window"))
 
     def _adicionar(self, arquivos):
         caminhos = [a.get_path() for a in arquivos]
         validos = [c for c in caminhos if c and c.lower().endswith(comum.VIDEOS + comum.IMAGENS)]
         if len(validos) < len(caminhos):
-            self.avisos.add_toast(Adw.Toast(title=_("Only videos and JPG, PNG or WebP images can be added")))
+            self._avisar(_("Only videos and JPG, PNG or WebP images can be added"))
         existentes = comum.listar_papeis(self.config)
         novos = [c for c in dict.fromkeys(validos) if c not in existentes]
         if novos:
@@ -645,6 +648,11 @@ class Janela(Adw.ApplicationWindow):
             self._recarregar()
             if not self.config["papel"]:
                 self._usar(novos[0])
+        elif validos:
+            self._avisar(_("Already in the library"))
+
+    def _avisar(self, texto):
+        self.avisos.add_toast(Adw.Toast(title=texto))
 
     def _fechar_menu(self):
         """Devolve False para o evento seguir adiante quando não havia menu."""
@@ -710,7 +718,7 @@ class Janela(Adw.ApplicationWindow):
     def _tirar(self, papel):
         self._gravar(extras=[v for v in self.config["extras"] if v != papel])
         self._recarregar()
-        self.avisos.add_toast(Adw.Toast(title=_("Removed from the list. The file stays where it is")))
+        self._avisar(_("Removed from the list. The file stays where it is"))
 
     # --- ajustes ---
 

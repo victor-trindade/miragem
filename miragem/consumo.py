@@ -9,7 +9,7 @@ import os
 import time
 from collections import deque
 
-from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk
+from gi.repository import Gdk, Graphene, Gsk, Gtk
 
 SEGUNDOS = 3
 PONTOS = 100  # cinco minutos
@@ -102,9 +102,9 @@ def _texto(classe, **opcoes):
     return rotulo
 
 
-class TelaConsumo(Adw.Dialog):
+class TelaConsumo(Gtk.ScrolledWindow):
     def __init__(self):
-        super().__init__(title="Consumo", content_width=460)
+        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         self.memoria, self.grafico_memoria, um = self._cartao("Memória RAM", "#ff4f8b", 100, "ram")
         self.processador, self.grafico_processador, dois = self._cartao(
             "Processador", "#ff9a5a", 50, "cpu"
@@ -118,9 +118,7 @@ class TelaConsumo(Adw.Dialog):
                                     "Conta só o papel de parede, sem esta janela.")
         for item in (self.onde, um, dois, nota):
             caixa.append(item)
-        vista = Adw.ToolbarView(content=caixa)
-        vista.add_top_bar(Adw.HeaderBar())
-        self.set_child(vista)
+        self.set_child(caixa)
 
     def _cartao(self, titulo, cor, piso, classe):
         valor = _texto("valor", label="–")

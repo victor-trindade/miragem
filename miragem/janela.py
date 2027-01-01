@@ -13,7 +13,7 @@ import gi
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
 from miragem import VERSAO, comum
 from miragem.consumo import SEGUNDOS, Medidor, TelaConsumo
@@ -82,6 +82,19 @@ class Cartao(Gtk.Box):
         (self.add_css_class if escolhido else self.remove_css_class)("escolhido")
 
 
+def rolavel(conteudo):
+    return Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=conteudo)
+
+
+def pagina(titulo, conteudo, marca=None):
+    """Página do painel lateral, com título e botão de voltar."""
+    vista = Adw.ToolbarView(content=conteudo)
+    vista.add_top_bar(Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False))
+    nova = Adw.NavigationPage(title=titulo, child=vista, tag=marca)
+    nova.conteudo = conteudo
+    return nova
+
+
 class Janela(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Miragem", default_width=860, default_height=720)
@@ -91,7 +104,7 @@ class Janela(Adw.ApplicationWindow):
         self.monitor = None  # None: todos
         self.fila = ThreadPoolExecutor(max_workers=2)
         self.pid_motor = self.pid_bandeja = None
-        self.linha_placa = self.tela_consumo = self.leitura = None
+        self.linha_placa = self.tela_consumo = self.tela_ajustes = self.leitura = None
         self.onde = ""
         self.medidor = Medidor()
         self.pendente = False
@@ -126,9 +139,8 @@ class Janela(Adw.ApplicationWindow):
         )
         self.chave.connect("notify::active", self._ligar)
         barra.pack_start(self.chave)
-        ajustes = Gtk.Button(icon_name="emblem-system-symbolic", tooltip_text="Ajustes")
-        ajustes.connect("clicked", lambda *_: self._abrir_ajustes())
-        barra.pack_end(ajustes)
+        self.botao_menu = Gtk.ToggleButton(icon_name="open-menu-symbolic", tooltip_text="Menu")
+        barra.pack_end(self.botao_menu)
         adicionar = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Adicionar vídeos e imagens")
         adicionar.connect("clicked", self._escolher_arquivos)
         barra.pack_end(adicionar)
@@ -202,7 +214,7 @@ class Janela(Adw.ApplicationWindow):
             self.consumo.add_css_class(classe)
         self.consumo.connect("clicked", lambda *_: self._abrir_consumo())
 
-        vista = Adw.ToolbarView(content=rolagem)
+        vista = Adw.ToolbarView(content=self._montar_painel(rolagem))
         vista.add_top_bar(barra)
         vista.add_bottom_bar(self.consumo)
         self.avisos = Adw.ToastOverlay(child=vista)
@@ -211,6 +223,62 @@ class Janela(Adw.ApplicationWindow):
         solta = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         solta.connect("drop", lambda _t, valor, *_: self._adicionar(valor.get_files()) or True)
         self.add_controller(solta)
+
+    def _montar_painel(self, conteudo):
+        """Painel lateral com o menu; cada item abre ali mesmo, sem outra janela."""
+        lista = Gtk.ListBox(
+            selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START,
+            margin_top=6, margin_bottom=18, margin_start=14, margin_end=14,
+        )
+        lista.add_css_class("boxed-list")
+        for icone, titulo, explicacao, abrir in (
+            ("power-profile-performance-symbolic", "Consumo", "Memória e processador", self._abrir_consumo),
+            ("emblem-system-symbolic", "Ajustes", "Encaixe, desempenho, som e sistema", self._abrir_ajustes),
+            ("help-about-symbolic", "Sobre", f"Versão {VERSAO}", self._abrir_sobre),
+        ):
+            linha = Adw.ActionRow(title=titulo, subtitle=explicacao, activatable=True)
+            linha.add_prefix(Gtk.Image(icon_name=icone))
+            linha.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            linha.connect("activated", lambda _l, acao=abrir: acao())
+            lista.append(linha)
+        self.paginas = Adw.NavigationView()
+        self.paginas.add(pagina("Menu", lista, "menu"))
+        self.paginas.connect("popped", lambda *_: self._pagina_mudou())
+
+        self.painel = Adw.OverlaySplitView(
+            content=conteudo, sidebar=self.paginas, sidebar_position=Gtk.PackType.END,
+            show_sidebar=False, min_sidebar_width=340, max_sidebar_width=380,
+        )
+        self.painel.bind_property(
+            "show-sidebar", self.botao_menu, "active",
+            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE,
+        )
+        self.painel.connect("notify::show-sidebar", self._painel_mudou)
+        # Janela estreita: o painel cobre o conteúdo em vez de espremer.
+        estreita = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 940px"))
+        estreita.add_setter(self.painel, "collapsed", True)
+        self.add_breakpoint(estreita)
+        return self.painel
+
+    def _abrir_pagina(self, nova):
+        self.paginas.replace([self.paginas.find_page("menu"), nova])
+        self._pagina_mudou()
+        self.painel.set_show_sidebar(True)
+        self._mostrar_consumo()
+
+    def _pagina_mudou(self):
+        """Só a página à vista recebe números; fora dela, nada é consultado."""
+        visivel = self.paginas.get_visible_page()
+        atual = visivel and visivel.conteudo
+        if atual is not self.tela_consumo:
+            self.tela_consumo = None
+        if atual is not self.tela_ajustes:
+            self.tela_ajustes = self.linha_placa = None
+
+    def _painel_mudou(self, *_):
+        if not self.painel.get_show_sidebar():
+            self.paginas.pop_to_tag("menu")
+            self._pagina_mudou()
 
     def _listar_monitores(self):
         monitores = list(Gdk.Display.get_default().get_monitors())
@@ -364,13 +432,8 @@ class Janela(Adw.ApplicationWindow):
         return "Nada rodando agora"
 
     def _abrir_consumo(self):
-        def fechou(_tela):
-            self.tela_consumo = None
-
         self.tela_consumo = TelaConsumo()
-        self.tela_consumo.connect("closed", fechou)
-        self._mostrar_consumo()
-        self.tela_consumo.present(self)
+        self._abrir_pagina(pagina("Consumo", self.tela_consumo))
 
     def _perguntar_situacao(self):
         """Com os ajustes ou o consumo abertos, pergunta onde o vídeo é decodificado."""
@@ -494,7 +557,7 @@ class Janela(Adw.ApplicationWindow):
     # --- ajustes ---
 
     def _abrir_ajustes(self):
-        pagina = Adw.PreferencesPage()
+        ajustes = Adw.PreferencesPage()
 
         def chave(grupo, titulo, explicacao, ligado, ao_mudar):
             linha = Adw.SwitchRow(title=titulo, subtitle=explicacao, active=ligado)
@@ -524,13 +587,14 @@ class Janela(Adw.ApplicationWindow):
             selected=opcoes.index(self.config["ajuste"]),
         )
         explicacoes = (
-            "Ocupa a tela toda e corta a sobra, sem deformar",
-            "Mostra tudo, sem deformar, com barras pretas se sobrar espaço",
-            "Ocupa a tela toda sem cortar, mas pode deformar",
+            "Ocupa a tela toda e corta a sobra, sem deformar.",
+            "Mostra tudo, sem deformar, com barras pretas se sobrar espaço.",
+            "Ocupa a tela toda sem cortar, mas pode deformar.",
         )
 
         def ajustar(linha, _prop=None):
-            linha.set_subtitle(explicacoes[linha.get_selected()])
+            # Na própria linha, a explicação tomaria o lugar do nome da opção.
+            exibicao.set_description(explicacoes[linha.get_selected()])
             if opcoes[linha.get_selected()] != self.config["ajuste"]:
                 self._gravar(ajuste=opcoes[linha.get_selected()])
 
@@ -562,25 +626,10 @@ class Janela(Adw.ApplicationWindow):
         opcao(sistema, "quadro_no_fundo", "Combinar o fundo parado",
               "Usa o primeiro quadro do vídeo como imagem de fundo. Ao desligar, a sua imagem volta")
 
-        sobre = Adw.PreferencesGroup()
-        ver = Adw.ActionRow(title="Consumo", subtitle="Memória e processador, com gráfico", activatable=True)
-        ver.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        ver.connect("activated", lambda *_: self._abrir_consumo())
-        sobre.add(ver)
-        linha = Adw.ActionRow(title="Sobre o Miragem", activatable=True)
-        linha.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        linha.connect("activated", lambda *_: self._sobre())
-        sobre.add(linha)
-
-        for grupo in (exibicao, consumo, som, sistema, sobre):
-            pagina.add(grupo)
-        self.ajustes = Adw.PreferencesDialog(title="Ajustes")
-        self.ajustes.add(pagina)
-        self.ajustes.connect("closed", self._ajustes_fecharam)
-        self.ajustes.present(self)
-
-    def _ajustes_fecharam(self, _tela):
-        self.linha_placa = None
+        for grupo in (exibicao, consumo, som, sistema):
+            ajustes.add(grupo)
+        self.tela_ajustes = ajustes
+        self._abrir_pagina(pagina("Ajustes", ajustes))
 
     def _volume(self, regua):
         if getattr(self, "espera_volume", 0):
@@ -593,17 +642,43 @@ class Janela(Adw.ApplicationWindow):
 
         self.espera_volume = GLib.timeout_add(200, aplicar)
 
-    def _sobre(self):
-        janela = Adw.AboutDialog(
-            application_name="Miragem", application_icon=comum.APP_ID, version=VERSAO,
-            comments="Papéis de parede em vídeo e em imagem, num lugar só, gastando pouco.\n\n"
-            "O Miragem nasceu do Hidamari, de Jeff Shee e colaboradores.",
-            website=MIRAGEM, issue_url=MIRAGEM + "/issues",
-            license_type=Gtk.License.GPL_3_0,
-            copyright="Hidamari © 2022 Jeff Shee e colaboradores",
+    def _abrir_sobre(self):
+        caixa = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=10,
+            margin_top=10, margin_bottom=22, margin_start=18, margin_end=18,
         )
-        janela.add_link("Hidamari, o projeto original", HIDAMARI)
-        janela.present(self)
+        caixa.append(Gtk.Image(icon_name=comum.APP_ID, pixel_size=112))
+        nome = Gtk.Label(label="Miragem")
+        nome.add_css_class("title-1")
+        caixa.append(nome)
+        for texto in (
+            f"Versão {VERSAO}",
+            "Papéis de parede em vídeo e em imagem, num lugar só, gastando pouco.",
+            "O Miragem nasceu do Hidamari, de Jeff Shee e colaboradores.",
+        ):
+            caixa.append(Gtk.Label(label=texto, wrap=True, justify=Gtk.Justification.CENTER))
+        enderecos = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, margin_top=8)
+        enderecos.add_css_class("boxed-list")
+        for titulo, endereco in (
+            ("Página do Miragem", MIRAGEM),
+            ("Contar um problema", MIRAGEM + "/issues"),
+            ("Hidamari, o projeto original", HIDAMARI),
+            ("Licença GPL-3.0 ou posterior", MIRAGEM + "/blob/main/COPYING"),
+        ):
+            linha = Adw.ActionRow(title=titulo, activatable=True)
+            linha.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
+            linha.connect(
+                "activated", lambda _l, e=endereco: Gtk.UriLauncher.new(e).launch(self, None, None)
+            )
+            enderecos.append(linha)
+        caixa.append(enderecos)
+        direitos = Gtk.Label(
+            label="Hidamari © 2022 Jeff Shee e colaboradores\nMiragem © 2026 Victor Trindade",
+            wrap=True, justify=Gtk.Justification.CENTER,
+        )
+        direitos.add_css_class("nota")
+        caixa.append(direitos)
+        self._abrir_pagina(pagina("Sobre", rolavel(caixa)))
 
     def _fechar(self, *_):
         GLib.source_remove(self.relogio)

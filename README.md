@@ -11,7 +11,7 @@
 - Com imagem, aplica o papel de parede e fecha o reprodutor: só o ícone da bandeja fica aberto.
 - Tem um ícone na bandeja para abrir, pausar, trocar e desligar. Dá para ocultar pelo próprio menu ou nos ajustes.
 - Decodifica no processador ou, se você quiser, na placa de vídeo.
-- Mostra o próprio consumo de memória e processador, com gráfico.
+- Mostra o próprio consumo de memória e processador, com gráfico, num painel lateral.
 - Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
 - Encaixa na tela de três jeitos: preencher (corta a sobra), ajustar à tela (mostra inteiro, com barras) ou esticar.
 - Aceita um papel de parede diferente em cada monitor.
@@ -92,7 +92,11 @@ A instalação vale só para o seu usuário. Para remover, rode `./desinstalar.s
 
 ## Usar
 
-Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari`, as imagens de `Imagens/Miragem` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. Nos ajustes ficam o encaixe na tela, o modo leve, a pausa, o som, a abertura com o computador e o ícone na bandeja.
+Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari`, as imagens de `Imagens/Miragem` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. O botão de menu, no alto, abre um painel lateral com três páginas:
+
+- **Consumo:** memória, processador, um gráfico dos últimos 5 minutos e se o vídeo usa a placa ou o processador. O resumo no rodapé da janela também abre esta página.
+- **Ajustes:** encaixe na tela, modo leve, placa de vídeo, pausa, som, abertura com o computador e ícone na bandeja.
+- **Sobre:** versão, endereços e créditos.
 
 ![Ajustes do Miragem](imagens/ajustes.png)
 

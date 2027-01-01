@@ -114,7 +114,7 @@ class Janela(Adw.ApplicationWindow):
         self.linha_placa = self.tela_consumo = self.tela_ajustes = self.leitura = None
         self.onde = ""
         self.medidor = Medidor()
-        self.pendente = False
+        self.pendente = self.pausado = False
         self.filtro = None
         self.virando = set()
         self.menu = None  # opções abertas pelo botão direito
@@ -137,6 +137,11 @@ class Janela(Adw.ApplicationWindow):
                 self._bandeja_no_ar, self._bandeja_saiu,
             ),
         ]
+        sessao = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.sinal_pausa = sessao.signal_subscribe(
+            comum.MOTOR_ID, comum.MOTOR_ID, "PausaMudou", comum.MOTOR_OBJETO, None,
+            Gio.DBusSignalFlags.NONE, lambda *x: self._pausa_mudou(x[5].unpack()[0]),
+        )
         # O menu da bandeja também muda a configuração.
         self.vigia_config = comum.vigiar_config(self._config_por_fora)
         self.vigias_pastas = self._vigiar_pastas()
@@ -183,6 +188,13 @@ class Janela(Adw.ApplicationWindow):
         self.voltar.add_css_class("voltar-video")
         self.voltar.connect("clicked", lambda *_: self._voltar_ao_video(self._atual()))
         self.destaque.add_overlay(self.voltar)
+        self.pausa = Gtk.Button(
+            halign=Gtk.Align.END, valign=Gtk.Align.START, margin_end=14, margin_top=14, visible=False,
+        )
+        self.pausa.add_css_class("circular")
+        self.pausa.add_css_class("pausa")
+        self.pausa.connect("clicked", lambda *_: self._chamar_motor("AlternarPausa"))
+        self.destaque.add_overlay(self.pausa)
 
         cabecalho = Gtk.Box(spacing=12, margin_top=8)
         rotulo = Gtk.Label(label=_("Library"), xalign=0, hexpand=True)
@@ -451,13 +463,42 @@ class Janela(Adw.ApplicationWindow):
                 self.capa.set_filename(imagem)
         self._mostrar_estado()
 
+    def _chamar_motor(self, metodo, ao_responder=None):
+        """Com o motor fechado, a chamada se perde sem efeito: não há o que pausar."""
+        def respondeu(con, resultado):
+            try:
+                resposta = con.call_finish(resultado).unpack()
+            except GLib.Error:
+                return
+            if ao_responder:
+                ao_responder(*resposta)
+
+        Gio.bus_get_sync(Gio.BusType.SESSION, None).call(
+            comum.MOTOR_ID, comum.MOTOR_OBJETO, comum.MOTOR_ID, metodo, None, None,
+            Gio.DBusCallFlags.NO_AUTO_START, 2000, None, respondeu,
+        )
+
+    def _pausa_mudou(self, pausado):
+        self.pausado = pausado
+        self._mostrar_estado()
+
     def _mostrar_estado(self):
+        video = self.config["ativo"] and not comum.eh_estatico(self.config, self._atual())
+        self.pausa.set_visible(video)
+        texto = _("Resume video") if self.pausado else _("Pause video")
+        self.pausa.set_icon_name(
+            "media-playback-start-symbolic" if self.pausado else "media-playback-pause-symbolic"
+        )
+        self.pausa.set_tooltip_text(texto)
+        self.pausa.update_property([Gtk.AccessibleProperty.LABEL], [texto])
         if not self.config["ativo"]:
             texto = _("Off")
         elif comum.eh_estatico(self.config, self._atual()):
             texto = _("Static wallpaper")
         elif self.pid_motor is None:
             texto = _("Starting")
+        elif self.pausado:
+            texto = _("Paused by you")
         elif self.config["pausar_maximizado"]:
             texto = _("Playing, pauses when a window fills the screen")
         else:
@@ -475,6 +516,7 @@ class Janela(Adw.ApplicationWindow):
 
     def _motor_no_ar(self, conexao, _nome, dono):
         self.pid_motor = self._pid(conexao, dono)
+        self._chamar_motor("Pausado", lambda pausado: self._pausa_mudou(pausado))
         self._mostrar_estado()
         self._mostrar_consumo()
 
@@ -851,6 +893,7 @@ class Janela(Adw.ApplicationWindow):
         for vigia in self.vigias:
             Gio.bus_unwatch_name(vigia)
         self.vigia_config.cancel()
+        Gio.bus_get_sync(Gio.BusType.SESSION, None).signal_unsubscribe(self.sinal_pausa)
         for vigia in self.vigias_pastas:
             vigia.cancel()
         if self.espera_pastas:

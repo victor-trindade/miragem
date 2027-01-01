@@ -95,7 +95,7 @@ This installs it only for your user. To remove it, run `./desinstalar.sh`; your 
 
 ## Use
 
-Open **Miragem** from the applications menu and click a video or an image. Miragem creates a `Miragem` folder in your home folder, with `Videos` and `Pictures` inside (named in your system language): whatever you put there, or in any other subfolder you create in it, shows up in the library right away. Videos in `Videos/Hidamari` and the system wallpapers show up by themselves. To use others, click **+** or drag the files onto the window. The menu button at the top opens a side panel with a shortcut to that folder and three pages:
+Open **Miragem** from the applications menu and click a video or an image. Miragem creates a `Miragem` folder in your home folder, with `Videos` and `Pictures` inside (named in your system language): whatever you put there, or in any other subfolder you create in it, shows up in the library right away. Videos in `Videos/Hidamari` and the system wallpapers show up by themselves. To use others, click **+** or drag the files onto the window. The round button over the image pauses and resumes the video. The menu button at the top opens a side panel with a shortcut to that folder and three pages:
 
 - **Usage:** how much of the computer's memory and processor goes to Miragem, to other programs, and how much is free. It also shows a chart of the last 5 minutes and whether the video uses the card or the processor. The summary at the bottom of the window opens this page too.
 - **Settings:** screen fit, light mode, graphics card, pausing, sound, starting with the computer and the tray icon.

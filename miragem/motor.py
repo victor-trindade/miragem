@@ -623,7 +623,16 @@ class Motor:
         )
         self.aplicar()
 
-    def _responder(self, _con, _de, _obj, _interface, _metodo, _dados, chamada):
+    def _responder(self, _con, _de, _obj, _interface, metodo, _dados, chamada):
+        if metodo == "AlternarPausa":
+            self.alternar_pausa()
+            if self.bandeja:
+                self.bandeja.atualizar()
+            chamada.return_value(None)
+            return
+        if metodo == "Pausado":
+            chamada.return_value(GLib.Variant("(b)", (self.pausado,)))
+            return
         videos = [t for t in self.telas.values() if isinstance(t, TelaVideo) and t.tocador]
         onde = "" if not videos else "placa" if any(t.na_placa for t in videos) else "processador"
         chamada.return_value(GLib.Variant("(ss)", (onde, placa.motivo())))
@@ -708,6 +717,10 @@ class Motor:
 
     def alternar_pausa(self):
         self.pausado = not self.pausado
+        self.barramento.emit_signal(
+            None, comum.MOTOR_OBJETO, comum.MOTOR_ID, "PausaMudou",
+            GLib.Variant("(b)", (self.pausado,)),
+        )
         self.atualizar_reproducao()
 
     def _tipo_de_tela(self, conector):

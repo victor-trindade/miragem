@@ -35,11 +35,11 @@ msgstr "Desligar"
 msgid "Back to video"
 msgstr "Voltar ao vídeo"
 
-#: miragem/bandeja.py
+#: miragem/bandeja.py miragem/janela.py
 msgid "Resume video"
 msgstr "Continuar o vídeo"
 
-#: miragem/bandeja.py
+#: miragem/bandeja.py miragem/janela.py
 msgid "Pause video"
 msgstr "Pausar o vídeo"
 
@@ -193,6 +193,10 @@ msgstr "Papel de parede estático"
 #: miragem/janela.py
 msgid "Starting"
 msgstr "Iniciando"
+
+#: miragem/janela.py
+msgid "Paused by you"
+msgstr "Pausado por você"
 
 #: miragem/janela.py
 msgid "Playing, pauses when a window fills the screen"

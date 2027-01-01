@@ -39,3 +39,9 @@ flowbox.videos > flowboxchild { padding: 0; background: none; border-radius: 14p
   min-height: 0; padding: 6px 14px; border-radius: 99px; color: #fff; background: alpha(#1d1650, .88);
 }
 .voltar-video:hover { background: #ff4f8b; }
+.pausa {
+  min-width: 42px; min-height: 42px; padding: 0; color: #fff; background: alpha(#1d1650, .82);
+  box-shadow: 0 0 0 1.5px alpha(#fff, .55), 0 2px 8px alpha(#000, .4);
+}
+.pausa:hover { background: #ff4f8b; }
+.pausa:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

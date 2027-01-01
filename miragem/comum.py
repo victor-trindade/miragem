@@ -15,6 +15,9 @@ MOTOR_ID = "app.miragem.Motor"
 MOTOR_OBJETO = "/app/miragem/Motor"
 MOTOR_XML = """<node><interface name="app.miragem.Motor">
 <method name="Situacao"><arg type="s" direction="out"/><arg type="s" direction="out"/></method>
+<method name="Pausado"><arg type="b" direction="out"/></method>
+<method name="AlternarPausa"/>
+<signal name="PausaMudou"><arg type="b"/></signal>
 </interface></node>"""
 BANDEJA_ID = "app.miragem.Bandeja"
 AMBIENTE_MOTOR = {"GDK_BACKEND": "x11", "MALLOC_ARENA_MAX": "2"}

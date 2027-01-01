@@ -38,11 +38,11 @@ msgstr ""
 msgid "Back to video"
 msgstr ""
 
-#: miragem/bandeja.py
+#: miragem/bandeja.py miragem/janela.py
 msgid "Resume video"
 msgstr ""
 
-#: miragem/bandeja.py
+#: miragem/bandeja.py miragem/janela.py
 msgid "Pause video"
 msgstr ""
 
@@ -195,6 +195,10 @@ msgstr ""
 
 #: miragem/janela.py
 msgid "Starting"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Paused by you"
 msgstr ""
 
 #: miragem/janela.py

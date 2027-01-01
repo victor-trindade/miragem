@@ -16,9 +16,14 @@ jobs:
         run: |
           ./empacotar.sh
           cd dist && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
-      - name: Instalar
+      - name: Conferir que o decodificador da placa vem junto
         run: |
           sudo apt-get update
+          apt-get -s install ./dist/*.deb > simulado.txt
+          grep -q '^Inst gstreamer1.0-plugins-bad ' simulado.txt
+          grep -cE '^Inst ' simulado.txt
+      - name: Instalar
+        run: |
           sudo apt-get install -y --no-install-recommends ./dist/*.deb xvfb x11-utils gstreamer1.0-tools dbus-x11 libglib2.0-bin
       - name: Testar o pacote instalado
         run: xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- testes/teste_pacote.sh

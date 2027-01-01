@@ -100,10 +100,12 @@ Fechar a janela não para o papel de parede. Para parar, desligue a chave no can
 
 ### Decodificar na placa de vídeo
 
-Vem desligado, porque troca processador por memória. Para usar, instale o pacote e ligue **Decodificar na placa de vídeo** nos ajustes:
+Vem desligado, porque troca processador por memória. Para usar, ligue **Decodificar na placa de vídeo** nos ajustes.
+
+O `.deb` já instala junto o decodificador (`gstreamer1.0-plugins-bad`) e os drivers VA-API de Intel e AMD (`va-driver-all`). O driver da NVIDIA é o do próprio sistema. Quem instala pelo código precisa destes pacotes:
 
 ```bash
-sudo apt install --no-install-recommends gstreamer1.0-plugins-bad
+sudo apt install --no-install-recommends gstreamer1.0-plugins-bad va-driver-all
 ```
 
 O Miragem escolhe sozinho, nesta ordem:

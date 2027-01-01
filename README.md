@@ -9,7 +9,7 @@
 
 Miragem was born from a bug in [Hidamari](https://github.com/jeffshee/hidamari) 3.7: when the monitor turns off and on again, a new player is created and the previous one stays open, adding up memory each time ([issue 290](https://github.com/jeffshee/hidamari/issues/290)). On the computer where the fork started, it reached 21 players and about 5 GB after hours of use.
 
-Miragem closes the previous player before opening another. In a [test](testes/teste_monitores.py) with 21 simulated reconnections, memory stayed stable.
+Miragem closes the previous player before opening another. In a [test](testes/teste_monitores.py) with 21 simulated reconnections, memory went from 91 to 97 MB.
 
 ## Light on memory
 

@@ -9,7 +9,7 @@
 
 O Miragem nasceu de um bug no [Hidamari](https://github.com/jeffshee/hidamari) 3.7: quando o monitor desliga e liga de novo, um reprodutor novo é criado e o anterior continua aberto, somando memória a cada vez ([issue 290](https://github.com/jeffshee/hidamari/issues/290)). No computador onde o fork começou, foram 21 reprodutores e cerca de 5 GB depois de horas de uso.
 
-O Miragem encerra o reprodutor anterior antes de abrir outro. Em um [teste](testes/teste_monitores.py) com 21 religadas simuladas, a memória ficou estável.
+O Miragem encerra o reprodutor anterior antes de abrir outro. Em um [teste](testes/teste_monitores.py) com 21 religadas simuladas, a memória foi de 91 para 97 MB.
 
 ## Leve na memória
 

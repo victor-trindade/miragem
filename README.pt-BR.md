@@ -18,6 +18,20 @@ Papéis de parede em vídeo e em imagem para Linux, um fork do [Hidamari](https:
 - Vídeos do Wallpaper Engine já baixados pela Steam
 - Português e inglês, conforme o idioma do sistema
 
+## Telas
+
+Aba Steam, com wallpapers de exemplo:
+
+![Aba Steam, com wallpapers de exemplo](imagens/steam.png)
+
+Ajustes:
+
+![Ajustes do Miragem](imagens/ajustes.png)
+
+Consumo de memória e processador:
+
+![Tela de consumo](imagens/consumo.png)
+
 ## Instalação
 
 Para Ubuntu 24.04 ou mais novo, e outros sistemas baseados em Debian com libadwaita 1.5 ou mais nova. Baixe o `.deb` da [versão mais recente](https://github.com/victor-trindade/miragem/releases/latest) e, na pasta onde ele foi salvo, rode:

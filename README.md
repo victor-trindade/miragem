@@ -18,6 +18,20 @@ Video and image wallpapers for Linux, forked from [Hidamari](https://github.com/
 - Wallpaper Engine videos already downloaded by Steam
 - English and Portuguese, following the system language
 
+## Screenshots
+
+Steam tab, with sample wallpapers:
+
+![Steam tab, with sample wallpapers](imagens/en/steam.png)
+
+Settings:
+
+![Miragem settings](imagens/en/ajustes.png)
+
+Memory and processor usage:
+
+![Usage page](imagens/en/consumo.png)
+
 ## Installation
 
 For Ubuntu 24.04 or newer, and other Debian-based systems with libadwaita 1.5 or newer. Download the `.deb` from the [latest release](https://github.com/victor-trindade/miragem/releases/latest) and run, in the folder where you saved it:

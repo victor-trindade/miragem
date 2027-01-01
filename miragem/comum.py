@@ -31,12 +31,24 @@ AUTOSTART = os.path.join(GLib.get_user_config_dir(), "autostart", f"{APP_ID}.des
 
 DIR_VIDEOS = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or GLib.get_home_dir()
 DIR_IMAGENS = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or GLib.get_home_dir()
-PASTA_VIDEOS = os.path.join(DIR_VIDEOS, "Miragem")
-PASTA_IMAGENS = os.path.join(DIR_IMAGENS, "Miragem")
+
+
+def _nome_local(pasta, padrao):
+    """O nome da pasta no idioma do sistema, como Vídeos ou Videos."""
+    return padrao if pasta == GLib.get_home_dir() else os.path.basename(pasta)
+
+
+PASTA = os.path.join(GLib.get_home_dir(), "Miragem")
+PASTA_VIDEOS = os.path.join(PASTA, _nome_local(DIR_VIDEOS, "Vídeos"))
+PASTA_IMAGENS = os.path.join(PASTA, _nome_local(DIR_IMAGENS, "Imagens"))
+# Onde a versão 1.4.0 guardava. Com arquivos, continuam valendo.
+ANTIGAS = [p for p in (os.path.join(d, "Miragem") for d in (DIR_VIDEOS, DIR_IMAGENS)) if p != PASTA]
 PASTAS = [
     PASTA_VIDEOS,
-    os.path.join(DIR_VIDEOS, "Hidamari"),
     PASTA_IMAGENS,
+    PASTA,
+    *ANTIGAS,
+    os.path.join(DIR_VIDEOS, "Hidamari"),
     "/usr/share/backgrounds",
 ]
 VIDEOS = (".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ogv")
@@ -205,6 +217,11 @@ def criar_pastas():
             os.makedirs(pasta, exist_ok=True)
         except OSError:
             pass  # sem permissão ou sem espaço: a biblioteca segue com as outras
+    for pasta in ANTIGAS:
+        try:
+            os.rmdir(pasta)  # só tira se estiver vazia
+        except OSError:
+            pass
 
 
 def vigiar_config(ao_mudar):

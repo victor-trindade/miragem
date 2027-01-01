@@ -93,7 +93,7 @@ A instalação vale só para o seu usuário. Para remover, rode `./desinstalar.s
 
 ## Usar
 
-Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. O Miragem cria as pastas `Vídeos/Miragem` e `Imagens/Miragem`: o que você colocar nelas entra na biblioteca na hora. Os vídeos de `Vídeos/Hidamari` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. O botão de menu, no alto, abre um painel lateral com atalhos para as duas pastas e três páginas:
+Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. O Miragem cria a pasta `Miragem` na sua pasta pessoal, com `Vídeos` e `Imagens` dentro: o que você colocar ali entra na biblioteca na hora. Os vídeos de `Vídeos/Hidamari` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. O botão de menu, no alto, abre um painel lateral com um atalho para essa pasta e três páginas:
 
 - **Consumo:** quanto da memória e do processador do computador vai para o Miragem, para os outros programas e quanto está livre. Mostra também um gráfico dos últimos 5 minutos e se o vídeo usa a placa ou o processador. O resumo no rodapé da janela também abre esta página.
 - **Ajustes:** encaixe na tela, modo leve, placa de vídeo, pausa, som, abertura com o computador e ícone na bandeja.

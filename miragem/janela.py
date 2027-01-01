@@ -286,17 +286,13 @@ class Janela(Adw.ApplicationWindow):
             margin_bottom=18, margin_start=14, margin_end=14,
         )
         pastas.add_css_class("boxed-list")
-        for titulo, pasta in (
-            ("Abrir a pasta de vídeos", comum.PASTA_VIDEOS),
-            ("Abrir a pasta de imagens", comum.PASTA_IMAGENS),
-        ):
-            linha = Adw.ActionRow(
-                title=titulo, activatable=True,
-                subtitle=os.path.join(os.path.basename(os.path.dirname(pasta)), "Miragem"),
-            )
-            linha.add_prefix(Gtk.Image(icon_name="folder-symbolic"))
-            linha.connect("activated", lambda _l, p=pasta: self._abrir_pasta(p))
-            pastas.append(linha)
+        linha = Adw.ActionRow(
+            title="Abrir a pasta do Miragem", activatable=True,
+            subtitle="Coloque ali seus vídeos e imagens",
+        )
+        linha.add_prefix(Gtk.Image(icon_name="folder-symbolic"))
+        linha.connect("activated", lambda *_: self._abrir_pasta(comum.PASTA))
+        pastas.append(linha)
         menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         menu.append(lista)
         menu.append(pastas)

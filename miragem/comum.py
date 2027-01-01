@@ -31,10 +31,12 @@ AUTOSTART = os.path.join(GLib.get_user_config_dir(), "autostart", f"{APP_ID}.des
 
 DIR_VIDEOS = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or GLib.get_home_dir()
 DIR_IMAGENS = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or GLib.get_home_dir()
+PASTA_VIDEOS = os.path.join(DIR_VIDEOS, "Miragem")
+PASTA_IMAGENS = os.path.join(DIR_IMAGENS, "Miragem")
 PASTAS = [
-    os.path.join(DIR_VIDEOS, "Miragem"),
+    PASTA_VIDEOS,
     os.path.join(DIR_VIDEOS, "Hidamari"),
-    os.path.join(DIR_IMAGENS, "Miragem"),
+    PASTA_IMAGENS,
     "/usr/share/backgrounds",
 ]
 VIDEOS = (".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ogv")
@@ -54,8 +56,9 @@ PADRAO = {
     "quadro_no_fundo": True,
     "ajuste": "preencher",  # preencher (corta a sobra), inteiro (com barras) ou esticar
     "bandeja": True,
-    "modo_leve": True,
-    "placa": False,  # toca uma cópia de até 30 quadros por segundo
+    "parados": [],  # vídeos usados como imagem
+    "modo_leve": True,  # toca uma cópia de até 30 quadros por segundo
+    "placa": False,  # decodifica na placa de vídeo
 }
 
 
@@ -127,6 +130,42 @@ def listar_papeis(config):
     return achados
 
 
+def eh_estatico(config, papel):
+    """Imagem, ou vídeo que a pessoa escolheu usar como imagem."""
+    return eh_imagem(papel) or papel in config["parados"]
+
+
+def quadro_parado(video):
+    """Onde fica o quadro de um vídeo usado como imagem."""
+    return caminho_imagem(os.path.join(DIR_DADOS, "estaticos"), video)
+
+
+def gerar_quadro_parado(video):
+    """Tira o quadro se ainda não houver. Devolve o caminho, ou None se não deu."""
+    imagem = quadro_parado(video)
+    if imagem and not os.path.exists(imagem):
+        try:
+            subprocess.run(
+                comando("quadro", video, imagem, "0", "claro"),
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90, check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+    return imagem if imagem and os.path.exists(imagem) else None
+
+
+def com_quadros(config):
+    """A configuração como o motor a usa: vídeo parado vira o arquivo do quadro dele."""
+    def trocar(papel):
+        return (papel in config["parados"] and gerar_quadro_parado(papel)) or papel
+
+    return {
+        **config,
+        "papel": trocar(config["papel"]),
+        "monitores": {c: trocar(p) for c, p in config["monitores"].items()},
+    }
+
+
 def papel_do_monitor(config, conector):
     escolhido = config["monitores"].get(conector)
     return escolhido if escolhido and os.path.isfile(escolhido) else config["papel"]
@@ -158,6 +197,14 @@ def pedir_nome(conexao, nome):
         GLib.Variant("(su)", (nome, 4)), None, Gio.DBusCallFlags.NONE, -1, None,
     )
     return resposta.unpack()[0] == 1
+
+
+def criar_pastas():
+    for pasta in (PASTA_VIDEOS, PASTA_IMAGENS):
+        try:
+            os.makedirs(pasta, exist_ok=True)
+        except OSError:
+            pass  # sem permissão ou sem espaço: a biblioteca segue com as outras
 
 
 def vigiar_config(ao_mudar):

@@ -66,7 +66,7 @@ INTERFACES = Gio.DBusNodeInfo.new_for_xml("""
   </interface>
 </node>""").interfaces
 
-RAIZ, ABRIR, PAUSAR, PROXIMO, TROCAR, DESLIGAR, SEPARADOR, OCULTAR = range(8)
+RAIZ, ABRIR, PAUSAR, PROXIMO, TROCAR, DESLIGAR, SEPARADOR, OCULTAR, VOLTAR = range(9)
 PRIMEIRO_PAPEL = 100
 
 
@@ -156,17 +156,19 @@ class Bandeja:
             OCULTAR: ({"label": "Ocultar este ícone"}, []),
             DESLIGAR: ({"label": "Desligar"}, []),
         }
+        if config["papel"] in config["parados"]:
+            itens[VOLTAR] = ({"label": "Voltar ao vídeo"}, [])
         if self.alternar_pausa:
             texto = "Continuar o vídeo" if self.pausado() else "Pausar o vídeo"
             itens[PAUSAR] = ({"label": texto}, [])
         for i, papel in enumerate(self.papeis):
-            tipo = "" if comum.eh_imagem(papel) else "  (Live)"
+            tipo = "" if comum.eh_estatico(config, papel) else "  (Live)"
             itens[PRIMEIRO_PAPEL + i] = ({
                 "label": comum.nome_do_arquivo(papel) + tipo,
                 "toggle-type": "radio",
                 "toggle-state": int(papel == config["papel"]),
             }, [])
-        ordem = [ABRIR, PAUSAR, PROXIMO, TROCAR, SEPARADOR, OCULTAR, DESLIGAR]
+        ordem = [ABRIR, VOLTAR, PAUSAR, PROXIMO, TROCAR, SEPARADOR, OCULTAR, DESLIGAR]
         itens[RAIZ] = ({"children-display": "submenu"}, [i for i in ordem if i in itens])
         return itens
 
@@ -224,6 +226,9 @@ class Bandeja:
             atual = comum.ler_config()["papel"]
             indice = self.papeis.index(atual) + 1 if atual in self.papeis else 0
             self._usar(self.papeis[indice % len(self.papeis)])
+        elif numero == VOLTAR:
+            config = comum.ler_config()
+            mudar_config(parados=[v for v in config["parados"] if v != config["papel"]])
         elif numero == OCULTAR:
             # O papel de parede continua; o ícone volta pelos ajustes.
             mudar_config(bandeja=False)

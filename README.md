@@ -12,6 +12,7 @@
 - Tem um ícone na bandeja para abrir, pausar, trocar e desligar. Dá para ocultar pelo próprio menu ou nos ajustes.
 - Decodifica no processador ou, se você quiser, na placa de vídeo.
 - Mostra o próprio consumo de memória e processador, com gráfico, num painel lateral.
+- Alterna qualquer vídeo entre Live e Estático pelo botão direito: **Usar como imagem** deixa o vídeo parado no primeiro quadro, sem nada tocando, e **Voltar ao vídeo** desfaz. O arquivo não muda.
 - Pausa quando uma janela maximizada ou em tela cheia cobre o monitor, ou quando a tela é bloqueada. Depois de 10 segundos parado, solta o vídeo da memória.
 - Encaixa na tela de três jeitos: preencher (corta a sobra), ajustar à tela (mostra inteiro, com barras) ou esticar.
 - Aceita um papel de parede diferente em cada monitor.
@@ -92,7 +93,7 @@ A instalação vale só para o seu usuário. Para remover, rode `./desinstalar.s
 
 ## Usar
 
-Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari`, as imagens de `Imagens/Miragem` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. O botão de menu, no alto, abre um painel lateral com três páginas:
+Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. O Miragem cria as pastas `Vídeos/Miragem` e `Imagens/Miragem`: o que você colocar nelas entra na biblioteca na hora. Os vídeos de `Vídeos/Hidamari` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. O botão de menu, no alto, abre um painel lateral com atalhos para as duas pastas e três páginas:
 
 - **Consumo:** quanto da memória e do processador do computador vai para o Miragem, para os outros programas e quanto está livre. Mostra também um gráfico dos últimos 5 minutos e se o vídeo usa a placa ou o processador. O resumo no rodapé da janela também abre esta página.
 - **Ajustes:** encaixe na tela, modo leve, placa de vídeo, pausa, som, abertura com o computador e ícone na bandeja.
@@ -104,7 +105,7 @@ Fechar a janela não para o papel de parede. Para parar, desligue a chave no can
 
 ### Decodificar na placa de vídeo
 
-Vem desligado, porque troca processador por memória. Para usar, ligue **Decodificar na placa de vídeo** nos ajustes.
+Vem desligado, porque poupa pouco processador e custa memória e energia. Numa GTX 970, a placa ficou em cerca de 48 W tocando o vídeo por ela, entre 25 e 49 W tocando pelo processador e em 20 W com o vídeo em pausa. Para usar, ligue **Decodificar na placa de vídeo** nos ajustes.
 
 O `.deb` já instala junto o decodificador (`gstreamer1.0-plugins-bad`) e os drivers VA-API de Intel e AMD (`va-driver-all`). O driver da NVIDIA é o do próprio sistema. Quem instala pelo código precisa destes pacotes:
 

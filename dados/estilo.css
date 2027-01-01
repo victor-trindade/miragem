@@ -35,3 +35,7 @@ flowbox.videos > flowboxchild { padding: 0; background: none; border-radius: 14p
 .nota { font-size: .85em; opacity: .7; }
 .cartao-consumo .detalhe { font-weight: 600; margin-top: -6px; }
 .legenda-consumo { font-size: .88em; }
+.voltar-video {
+  min-height: 0; padding: 6px 14px; border-radius: 99px; color: #fff; background: alpha(#1d1650, .88);
+}
+.voltar-video:hover { background: #ff4f8b; }

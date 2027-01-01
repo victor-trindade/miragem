@@ -593,7 +593,7 @@ class Fundo:
 
 class Motor:
     def __init__(self):
-        self.config = comum.ler_config()
+        self.config = comum.com_quadros(comum.ler_config())
         self.telas = {}
         self.espera_monitores = 0
         # Vem preenchido quando o motor recomeça no lugar.
@@ -746,7 +746,7 @@ class Motor:
         return GLib.SOURCE_REMOVE
 
     def _reler_config(self):
-        nova = comum.ler_config()
+        nova = comum.com_quadros(comum.ler_config())
         if nova != self.config:
             if nova["ativo"] and nova["placa"] != self.config["placa"]:
                 # A escolha vale desde o início do GStreamer: recomeça o motor no lugar.
@@ -785,7 +785,7 @@ def main():
     if not comum.pedir_nome(con, comum.MOTOR_ID):
         log.info("já está rodando")
         return
-    config = comum.ler_config()
+    config = comum.com_quadros(comum.ler_config())
     if not config["ativo"]:
         Fundo().devolver()
         return

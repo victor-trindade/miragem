@@ -61,10 +61,10 @@ class Cartao(Gtk.Box):
         )
         self.selo.add_css_class("selo")
         camada.add_overlay(self.selo)
-        if not comum.eh_imagem(papel):
-            marca = Gtk.Label(label="Live", halign=Gtk.Align.START, valign=Gtk.Align.START)
-            marca.add_css_class("marca-live")
-            camada.add_overlay(marca)
+        self.estatico = False
+        self.marca = Gtk.Label(label="Live", halign=Gtk.Align.START, valign=Gtk.Align.START)
+        self.marca.add_css_class("marca-live")
+        camada.add_overlay(self.marca)
         self.aviso = Gtk.Label(label="Não foi possível abrir", visible=False)
         self.aviso.add_css_class("dim-label")
         camada.add_overlay(self.aviso)
@@ -76,6 +76,12 @@ class Cartao(Gtk.Box):
         rotulo.add_css_class("nome")
         self.append(rotulo)
         self.set_tooltip_text(comum.nome_do_arquivo(papel))
+
+    def por_tipo(self, estatico):
+        """Diz se o tipo mudou."""
+        mudou, self.estatico = estatico != self.estatico, estatico
+        self.marca.set_visible(not estatico)
+        return mudou
 
     def marcar(self, escolhido):
         self.selo.set_visible(escolhido)
@@ -109,6 +115,10 @@ class Janela(Adw.ApplicationWindow):
         self.medidor = Medidor()
         self.pendente = False
         self.filtro = None
+        self.virando = set()
+        self.menu = None  # opções abertas pelo botão direito
+        self.espera_pastas = 0
+        comum.criar_pastas()
         self._montar()
         self._recarregar()
 
@@ -124,6 +134,7 @@ class Janela(Adw.ApplicationWindow):
         ]
         # O menu da bandeja também muda a configuração.
         self.vigia_config = comum.vigiar_config(self._config_por_fora)
+        self.vigias_pastas = self._vigiar_pastas()
         self.relogio = GLib.timeout_add_seconds(SEGUNDOS, self._mostrar_consumo)
         self.connect("close-request", self._fechar)
         if self.config["ativo"] and self.config["papel"]:
@@ -160,6 +171,13 @@ class Janela(Adw.ApplicationWindow):
         self.destaque = Gtk.Overlay(child=self.capa)
         self.destaque.add_css_class("destaque")
         self.destaque.add_overlay(legenda)
+        self.voltar = Gtk.Button(
+            label="Voltar ao vídeo", halign=Gtk.Align.END, valign=Gtk.Align.END,
+            margin_end=18, margin_bottom=18, visible=False,
+        )
+        self.voltar.add_css_class("voltar-video")
+        self.voltar.connect("clicked", lambda *_: self._voltar_ao_video(self._atual()))
+        self.destaque.add_overlay(self.voltar)
 
         cabecalho = Gtk.Box(spacing=12, margin_top=8)
         rotulo = Gtk.Label(label="Biblioteca", xalign=0, hexpand=True)
@@ -188,6 +206,12 @@ class Janela(Adw.ApplicationWindow):
         )
         self.grade.add_css_class("videos")
         self.grade.set_filter_func(self._passa_no_filtro)
+        teclas = Gtk.ShortcutController()
+        teclas.add_shortcut(Gtk.Shortcut.new(
+            Gtk.ShortcutTrigger.parse_string("Menu|<Shift>F10"),
+            Gtk.CallbackAction.new(self._menu_pelo_teclado),
+        ))
+        self.grade.add_controller(teclas)
         self.grade.connect("child-activated", lambda _g, filho: self._usar(filho.get_child().papel))
 
         botao = Gtk.Button(label="Adicionar vídeos e imagens", halign=Gtk.Align.CENTER)
@@ -224,6 +248,22 @@ class Janela(Adw.ApplicationWindow):
         solta.connect("drop", lambda _t, valor, *_: self._adicionar(valor.get_files()) or True)
         self.add_controller(solta)
 
+        # O fechamento automático do GTK prende o mouse: o clique direito em outro item se
+        # perdia, e no X11 o menu podia ficar preso. Aqui a própria janela decide.
+        clique = Gtk.GestureClick(button=0, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        clique.connect("pressed", self._clique_com_menu)
+        self.add_controller(clique)
+        roda = Gtk.EventControllerScroll(
+            flags=Gtk.EventControllerScrollFlags.BOTH_AXES,
+            propagation_phase=Gtk.PropagationPhase.CAPTURE,
+        )
+        roda.connect("scroll", lambda *_: self._fechar_menu())
+        self.add_controller(roda)
+        teclado = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        teclado.connect("key-pressed", lambda _c, t, *_: t == Gdk.KEY_Escape and self._fechar_menu())
+        self.add_controller(teclado)
+        self.connect("notify::is-active", lambda *_: self.is_active() or self._fechar_menu())
+
     def _montar_painel(self, conteudo):
         """Painel lateral com o menu; cada item abre ali mesmo, sem outra janela."""
         lista = Gtk.ListBox(
@@ -241,8 +281,27 @@ class Janela(Adw.ApplicationWindow):
             linha.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             linha.connect("activated", lambda _l, acao=abrir: acao())
             lista.append(linha)
+        pastas = Gtk.ListBox(
+            selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START,
+            margin_bottom=18, margin_start=14, margin_end=14,
+        )
+        pastas.add_css_class("boxed-list")
+        for titulo, pasta in (
+            ("Abrir a pasta de vídeos", comum.PASTA_VIDEOS),
+            ("Abrir a pasta de imagens", comum.PASTA_IMAGENS),
+        ):
+            linha = Adw.ActionRow(
+                title=titulo, activatable=True,
+                subtitle=os.path.join(os.path.basename(os.path.dirname(pasta)), "Miragem"),
+            )
+            linha.add_prefix(Gtk.Image(icon_name="folder-symbolic"))
+            linha.connect("activated", lambda _l, p=pasta: self._abrir_pasta(p))
+            pastas.append(linha)
+        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        menu.append(lista)
+        menu.append(pastas)
         self.paginas = Adw.NavigationView()
-        self.paginas.add(pagina("Menu", lista, "menu"))
+        self.paginas.add(pagina("Menu", menu, "menu"))
         self.paginas.connect("popped", lambda *_: self._pagina_mudou())
 
         self.painel = Adw.OverlaySplitView(
@@ -289,10 +348,12 @@ class Janela(Adw.ApplicationWindow):
         self.seletor.set_visible(len(monitores) > 1)
 
     def _recarregar(self):
+        self._fechar_menu()
         self.grade.remove_all()
         self.cartoes = []
         for papel in comum.listar_papeis(self.config):
             cartao = Cartao(papel)
+            cartao.por_tipo(comum.eh_estatico(self.config, papel))
             clique = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
             clique.connect("pressed", self._menu_do_cartao, cartao)
             cartao.add_controller(clique)
@@ -303,6 +364,29 @@ class Janela(Adw.ApplicationWindow):
         self.vazio.set_visible(not self.cartoes)
         self._refletir()
 
+    def _vigiar_pastas(self):
+        """Arquivo que entra ou sai das pastas aparece ou some da biblioteca sozinho."""
+        vigias = []
+        for pasta in comum.PASTAS:
+            if os.path.isdir(pasta):
+                vigia = Gio.File.new_for_path(pasta).monitor_directory(
+                    Gio.FileMonitorFlags.WATCH_MOVES, None
+                )
+                vigia.connect("changed", self._pasta_mudou)
+                vigias.append(vigia)
+        return vigias
+
+    def _pasta_mudou(self, *_):
+        # Espera a cópia do arquivo terminar: cada pedaço gravado recomeça a contagem.
+        if self.espera_pastas:
+            GLib.source_remove(self.espera_pastas)
+        self.espera_pastas = GLib.timeout_add(1000, self._reler_pastas)
+
+    def _reler_pastas(self):
+        self.espera_pastas = 0
+        self._recarregar()
+        return GLib.SOURCE_REMOVE
+
     def _filtrar(self, botao, filtro):
         if botao.get_active():
             self.filtro = filtro
@@ -311,12 +395,20 @@ class Janela(Adw.ApplicationWindow):
     def _passa_no_filtro(self, filho):
         if self.filtro is None:
             return True
-        return comum.eh_imagem(filho.get_child().papel) == (self.filtro == "estatico")
+        return filho.get_child().estatico == (self.filtro == "estatico")
 
     # --- miniaturas (fora da linha principal) ---
 
+    def _imagem_de(self, papel):
+        """Miniatura do item; de vídeo parado, o próprio quadro em uso."""
+        if papel in self.config["parados"]:
+            quadro = comum.quadro_parado(papel)
+            if quadro and os.path.exists(quadro):
+                return quadro
+        return comum.caminho_imagem(comum.DIR_CACHE, papel)
+
     def _miniatura(self, cartao):
-        imagem = comum.caminho_imagem(comum.DIR_CACHE, cartao.papel)
+        imagem = self._imagem_de(cartao.papel)
         if imagem and not os.path.exists(imagem):
             subprocess.run(
                 comum.comando("quadro", cartao.papel, imagem, "960"),
@@ -343,11 +435,15 @@ class Janela(Adw.ApplicationWindow):
         atual = self._atual()
         for cartao in self.cartoes:
             cartao.marcar(cartao.papel == atual)
+            if cartao.por_tipo(comum.eh_estatico(self.config, cartao.papel)):
+                self.grade.invalidate_filter()
+                self.fila.submit(self._miniatura, cartao)
         existe = bool(atual) and os.path.isfile(atual)
+        self.voltar.set_visible(existe and atual in self.config["parados"])
         self.destaque.set_visible(existe)
         if existe:
             self.titulo.set_label(comum.nome_do_arquivo(atual))
-            imagem = comum.caminho_imagem(comum.DIR_CACHE, atual)
+            imagem = self._imagem_de(atual)
             if imagem and os.path.exists(imagem):
                 self.capa.set_filename(imagem)
         self._mostrar_estado()
@@ -355,7 +451,7 @@ class Janela(Adw.ApplicationWindow):
     def _mostrar_estado(self):
         if not self.config["ativo"]:
             texto = "Desligado"
-        elif comum.eh_imagem(self._atual()):
+        elif comum.eh_estatico(self.config, self._atual()):
             texto = "Papel de parede estático"
         elif self.pid_motor is None:
             texto = "Iniciando"
@@ -459,7 +555,7 @@ class Janela(Adw.ApplicationWindow):
         self._atualizar_tela_consumo()
         if self.linha_placa is None:
             return
-        texto = "Usa menos processador e mais memória"
+        texto = "Poupa um pouco de processador, mas usa mais memória e faz a placa gastar mais energia"
         if self.config["placa"]:
             if motivo:
                 texto = f"Usando o processador: {motivo}"
@@ -490,13 +586,33 @@ class Janela(Adw.ApplicationWindow):
         self.monitor = self.conectores[indice] if indice < len(self.conectores) else None
         self._refletir()
 
-    def _usar(self, papel):
+    def _usar(self, papel, **mais):
         if self.monitor:
             monitores = {**self.config["monitores"], self.monitor: papel}
-            self._gravar(ativo=True, monitores=monitores, papel=self.config["papel"] or papel)
+            self._gravar(ativo=True, monitores=monitores, papel=self.config["papel"] or papel, **mais)
         else:
-            self._gravar(ativo=True, monitores={}, papel=papel)
+            self._gravar(ativo=True, monitores={}, papel=papel, **mais)
         self.chave.set_active(True)
+
+    def _usar_como_imagem(self, video):
+        """O item passa de Live a Estático, parado no primeiro quadro. O arquivo não muda."""
+        if video in self.virando:
+            return
+        self.virando.add(video)
+
+        def terminou(imagem):
+            self.virando.discard(video)
+            if imagem:
+                parados = [v for v in comum.ler_config()["parados"] if v != video and os.path.isfile(v)]
+                self._usar(video, parados=[*parados, video])
+            else:
+                self.avisos.add_toast(Adw.Toast(title="Não deu para tirar a imagem deste vídeo"))
+            return GLib.SOURCE_REMOVE
+
+        self.fila.submit(lambda: GLib.idle_add(terminou, comum.gerar_quadro_parado(video)))
+
+    def _voltar_ao_video(self, video):
+        self._usar(video, parados=[v for v in comum.ler_config()["parados"] if v != video])
 
     def _escolher_arquivos(self, *_):
         filtro = Gtk.FileFilter(name="Vídeos e imagens")
@@ -524,18 +640,48 @@ class Janela(Adw.ApplicationWindow):
             if not self.config["papel"]:
                 self._usar(novos[0])
 
-    def _menu_do_cartao(self, _gesto, _n, x, y, cartao):
+    def _fechar_menu(self):
+        """Devolve False para o evento seguir adiante quando não havia menu."""
+        if self.menu is None:
+            return False
+        menu, self.menu = self.menu, None
+        menu.popdown()
+        return True
+
+    def _clique_com_menu(self, gesto, *_):
+        evento = gesto.get_current_event()
+        if self.menu is None or (evento and evento.get_surface() is not self.get_surface()):
+            return  # sem menu, ou clique numa opção dele
+        self._fechar_menu()
+        # O clique comum só fecha; o direito segue e abre as opções do item onde caiu.
+        if gesto.get_current_button() != Gdk.BUTTON_SECONDARY:
+            gesto.set_state(Gtk.EventSequenceState.CLAIMED)
+
+    def _menu_pelo_teclado(self, *_):
+        foco = self.grade.get_focus_child()
+        if foco is None:
+            return False
+        cartao = foco.get_child()
+        self._menu_do_cartao(None, 1, cartao.get_width() / 2, cartao.get_height() / 2, cartao)
+        return True
+
+    def _menu_do_cartao(self, gesto, _n, x, y, cartao):
+        self._fechar_menu()
         caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        menu = Gtk.Popover(child=caixa, has_arrow=False)
+        menu = self.menu = Gtk.Popover(child=caixa, has_arrow=False, autohide=False)
         menu.add_css_class("menu")
 
         def item(texto, acao):
             botao = Gtk.Button(child=Gtk.Label(label=texto, xalign=0))
             botao.add_css_class("flat")
-            botao.connect("clicked", lambda *_: (menu.popdown(), acao()))
+            botao.connect("clicked", lambda *_: (self._fechar_menu(), acao()))
             caixa.append(botao)
 
         item("Usar como papel de parede", lambda: self._usar(cartao.papel))
+        if not cartao.estatico:
+            item("Usar como imagem", lambda: self._usar_como_imagem(cartao.papel))
+        elif not comum.eh_imagem(cartao.papel):
+            item("Voltar ao vídeo", lambda: self._voltar_ao_video(cartao.papel))
         item("Mostrar na pasta", lambda: self._mostrar_na_pasta(cartao.papel))
         if cartao.papel in self.config["extras"]:
             item("Tirar da lista", lambda: self._tirar(cartao.papel))
@@ -545,6 +691,12 @@ class Janela(Adw.ApplicationWindow):
         menu.set_parent(cartao)
         menu.connect("closed", lambda m: GLib.idle_add(m.unparent))
         menu.popup()
+        if gesto is None:  # aberto pelo teclado: as setas e o Enter já valem
+            caixa.get_first_child().grab_focus()
+
+    def _abrir_pasta(self, pasta):
+        comum.criar_pastas()
+        Gtk.FileLauncher.new(Gio.File.new_for_path(pasta)).launch(self, None, None)
 
     def _mostrar_na_pasta(self, papel):
         Gtk.FileLauncher.new(Gio.File.new_for_path(papel)).open_containing_folder(self, None, None)
@@ -685,6 +837,10 @@ class Janela(Adw.ApplicationWindow):
         for vigia in self.vigias:
             Gio.bus_unwatch_name(vigia)
         self.vigia_config.cancel()
+        for vigia in self.vigias_pastas:
+            vigia.cancel()
+        if self.espera_pastas:
+            GLib.source_remove(self.espera_pastas)
         self.fila.shutdown(wait=False, cancel_futures=True)
         return False
 

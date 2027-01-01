@@ -13,4 +13,7 @@ rm -f "$HOME/.local/bin/miragem" "$config/autostart/app.miragem.Miragem.desktop"
     "$dados/applications/app.miragem.Miragem.desktop" \
     "$dados/icons/hicolor/scalable/apps/app.miragem.Miragem.svg"
 rm -rf "$dados/miragem" "$cache/miragem" "$config/miragem"
-echo "Miragem removido."
+case "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in
+    pt*) echo "Miragem removido." ;;
+    *) echo "Miragem removed." ;;
+esac

@@ -17,6 +17,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
 from miragem import VERSAO, comum
 from miragem.consumo import SEGUNDOS, Medidor, TelaConsumo, porcento
+from miragem.idioma import _
 
 HIDAMARI = "https://github.com/jeffshee/hidamari"
 MIRAGEM = "https://github.com/victor-trindade/miragem"
@@ -62,10 +63,10 @@ class Cartao(Gtk.Box):
         self.selo.add_css_class("selo")
         camada.add_overlay(self.selo)
         self.estatico = False
-        self.marca = Gtk.Label(label="Live", halign=Gtk.Align.START, valign=Gtk.Align.START)
+        self.marca = Gtk.Label(label=_("Live"), halign=Gtk.Align.START, valign=Gtk.Align.START)
         self.marca.add_css_class("marca-live")
         camada.add_overlay(self.marca)
-        self.aviso = Gtk.Label(label="Não foi possível abrir", visible=False)
+        self.aviso = Gtk.Label(label=_("Could not open"), visible=False)
         self.aviso.add_css_class("dim-label")
         camada.add_overlay(self.aviso)
         self.append(camada)
@@ -119,6 +120,10 @@ class Janela(Adw.ApplicationWindow):
         self.menu = None  # opções abertas pelo botão direito
         self.espera_pastas = 0
         comum.criar_pastas()
+        lembradas = comum.pastas_a_lembrar(self.config)
+        if lembradas != self.config["pastas"]:
+            self.config["pastas"] = lembradas
+            comum.gravar_json(comum.CONFIG, self.config)
         self._montar()
         self._recarregar()
 
@@ -146,13 +151,13 @@ class Janela(Adw.ApplicationWindow):
         barra = Adw.HeaderBar()
         self.chave = Gtk.Switch(
             valign=Gtk.Align.CENTER, active=self.config["ativo"],
-            tooltip_text="Ligar ou desligar o Miragem",
+            tooltip_text=_("Turn Miragem on or off"),
         )
         self.chave.connect("notify::active", self._ligar)
         barra.pack_start(self.chave)
-        self.botao_menu = Gtk.ToggleButton(icon_name="open-menu-symbolic", tooltip_text="Menu")
+        self.botao_menu = Gtk.ToggleButton(icon_name="open-menu-symbolic", tooltip_text=_("Menu"))
         barra.pack_end(self.botao_menu)
-        adicionar = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Adicionar vídeos e imagens")
+        adicionar = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=_("Add videos and images"))
         adicionar.connect("clicked", self._escolher_arquivos)
         barra.pack_end(adicionar)
 
@@ -172,7 +177,7 @@ class Janela(Adw.ApplicationWindow):
         self.destaque.add_css_class("destaque")
         self.destaque.add_overlay(legenda)
         self.voltar = Gtk.Button(
-            label="Voltar ao vídeo", halign=Gtk.Align.END, valign=Gtk.Align.END,
+            label=_("Back to video"), halign=Gtk.Align.END, valign=Gtk.Align.END,
             margin_end=18, margin_bottom=18, visible=False,
         )
         self.voltar.add_css_class("voltar-video")
@@ -180,19 +185,19 @@ class Janela(Adw.ApplicationWindow):
         self.destaque.add_overlay(self.voltar)
 
         cabecalho = Gtk.Box(spacing=12, margin_top=8)
-        rotulo = Gtk.Label(label="Biblioteca", xalign=0, hexpand=True)
+        rotulo = Gtk.Label(label=_("Library"), xalign=0, hexpand=True)
         rotulo.add_css_class("title-4")
         cabecalho.append(rotulo)
         filtros = Gtk.Box(valign=Gtk.Align.CENTER)
         filtros.add_css_class("linked")
         primeiro = None
-        for texto, filtro in (("Todos", None), ("Live", "live"), ("Estáticos", "estatico")):
+        for texto, filtro in ((_("All"), None), (_("Live"), "live"), (_("Static"), "estatico")):
             opcao = Gtk.ToggleButton(label=texto, group=primeiro, active=primeiro is None)
             opcao.connect("toggled", self._filtrar, filtro)
             primeiro = primeiro or opcao
             filtros.append(opcao)
         cabecalho.append(filtros)
-        self.seletor = Gtk.DropDown(valign=Gtk.Align.CENTER, tooltip_text="Onde aplicar")
+        self.seletor = Gtk.DropDown(valign=Gtk.Align.CENTER, tooltip_text=_("Where to apply"))
         self.seletor.connect("notify::selected", self._trocou_monitor)
         cabecalho.append(self.seletor)
         lista = Gdk.Display.get_default().get_monitors()
@@ -214,13 +219,13 @@ class Janela(Adw.ApplicationWindow):
         self.grade.add_controller(teclas)
         self.grade.connect("child-activated", lambda _g, filho: self._usar(filho.get_child().papel))
 
-        botao = Gtk.Button(label="Adicionar vídeos e imagens", halign=Gtk.Align.CENTER)
+        botao = Gtk.Button(label=_("Add videos and images"), halign=Gtk.Align.CENTER)
         botao.add_css_class("pill")
         botao.add_css_class("suggested-action")
         botao.connect("clicked", self._escolher_arquivos)
         self.vazio = Adw.StatusPage(
-            icon_name="video-x-generic-symbolic", title="Nada por aqui ainda", child=botao,
-            description="Adicione um vídeo ou uma imagem, ou arraste o arquivo para esta janela.",
+            icon_name="video-x-generic-symbolic", title=_("Nothing here yet"), child=botao,
+            description=_("Add a video or an image, or drag the file onto this window."),
         )
 
         conteudo = Gtk.Box(
@@ -233,7 +238,7 @@ class Janela(Adw.ApplicationWindow):
             hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
             child=Adw.Clamp(child=conteudo, maximum_size=1040),
         )
-        self.consumo = Gtk.Button(halign=Gtk.Align.CENTER, tooltip_text="Ver o consumo")
+        self.consumo = Gtk.Button(halign=Gtk.Align.CENTER, tooltip_text=_("See usage"))
         for classe in ("flat", "consumo", "rodape"):
             self.consumo.add_css_class(classe)
         self.consumo.connect("clicked", lambda *_: self._abrir_consumo())
@@ -272,9 +277,9 @@ class Janela(Adw.ApplicationWindow):
         )
         lista.add_css_class("boxed-list")
         for icone, titulo, explicacao, abrir in (
-            ("power-profile-performance-symbolic", "Consumo", "Memória e processador", self._abrir_consumo),
-            ("emblem-system-symbolic", "Ajustes", "Encaixe, desempenho, som e sistema", self._abrir_ajustes),
-            ("help-about-symbolic", "Sobre", f"Versão {VERSAO}", self._abrir_sobre),
+            ("power-profile-performance-symbolic", _("Usage"), _("Memory and processor"), self._abrir_consumo),
+            ("emblem-system-symbolic", _("Settings"), _("Screen fit, performance, sound and system"), self._abrir_ajustes),
+            ("help-about-symbolic", _("About"), _("Version {number}").format(number=VERSAO), self._abrir_sobre),
         ):
             linha = Adw.ActionRow(title=titulo, subtitle=explicacao, activatable=True)
             linha.add_prefix(Gtk.Image(icon_name=icone))
@@ -287,8 +292,8 @@ class Janela(Adw.ApplicationWindow):
         )
         pastas.add_css_class("boxed-list")
         linha = Adw.ActionRow(
-            title="Abrir a pasta do Miragem", activatable=True,
-            subtitle="Coloque ali seus vídeos e imagens",
+            title=_("Open the Miragem folder"), activatable=True,
+            subtitle=_("Put your videos and images there"),
         )
         linha.add_prefix(Gtk.Image(icon_name="folder-symbolic"))
         linha.connect("activated", lambda *_: self._abrir_pasta(comum.PASTA))
@@ -297,7 +302,7 @@ class Janela(Adw.ApplicationWindow):
         menu.append(lista)
         menu.append(pastas)
         self.paginas = Adw.NavigationView()
-        self.paginas.add(pagina("Menu", menu, "menu"))
+        self.paginas.add(pagina(_("Menu"), menu, "menu"))
         self.paginas.connect("popped", lambda *_: self._pagina_mudou())
 
         self.painel = Adw.OverlaySplitView(
@@ -339,7 +344,7 @@ class Janela(Adw.ApplicationWindow):
         monitores = list(Gdk.Display.get_default().get_monitors())
         self.conectores = [None] + [m.get_connector() for m in monitores]
         self.seletor.set_model(
-            Gtk.StringList.new(["Todos os monitores"] + [m.get_connector() or "Monitor" for m in monitores])
+            Gtk.StringList.new([_("All monitors")] + [m.get_connector() or _("Monitor") for m in monitores])
         )
         self.seletor.set_visible(len(monitores) > 1)
 
@@ -363,13 +368,12 @@ class Janela(Adw.ApplicationWindow):
     def _vigiar_pastas(self):
         """Arquivo que entra ou sai das pastas aparece ou some da biblioteca sozinho."""
         vigias = []
-        for pasta in comum.PASTAS:
-            if os.path.isdir(pasta):
-                vigia = Gio.File.new_for_path(pasta).monitor_directory(
-                    Gio.FileMonitorFlags.WATCH_MOVES, None
-                )
-                vigia.connect("changed", self._pasta_mudou)
-                vigias.append(vigia)
+        for pasta in comum.pastas(self.config):
+            vigia = Gio.File.new_for_path(pasta).monitor_directory(
+                Gio.FileMonitorFlags.WATCH_MOVES, None
+            )
+            vigia.connect("changed", self._pasta_mudou)
+            vigias.append(vigia)
         return vigias
 
     def _pasta_mudou(self, *_):
@@ -380,6 +384,9 @@ class Janela(Adw.ApplicationWindow):
 
     def _reler_pastas(self):
         self.espera_pastas = 0
+        for vigia in self.vigias_pastas:
+            vigia.cancel()
+        self.vigias_pastas = self._vigiar_pastas()  # pode haver subpasta nova
         self._recarregar()
         return GLib.SOURCE_REMOVE
 
@@ -446,15 +453,15 @@ class Janela(Adw.ApplicationWindow):
 
     def _mostrar_estado(self):
         if not self.config["ativo"]:
-            texto = "Desligado"
+            texto = _("Off")
         elif comum.eh_estatico(self.config, self._atual()):
-            texto = "Papel de parede estático"
+            texto = _("Static wallpaper")
         elif self.pid_motor is None:
-            texto = "Iniciando"
+            texto = _("Starting")
         elif self.config["pausar_maximizado"]:
-            texto = "No ar, com pausa quando uma janela ocupa a tela"
+            texto = _("Playing, pauses when a window fills the screen")
         else:
-            texto = "No ar"
+            texto = _("Playing")
         self.estado.set_label(texto)
 
     @staticmethod
@@ -497,11 +504,14 @@ class Janela(Adw.ApplicationWindow):
 
     def _mostrar_consumo(self):
         leitura = self.medidor.ler(self.pid_motor or self.pid_bandeja)
-        texto = "Consumo: nada rodando agora"
+        texto = _("Usage: nothing running now")
         if leitura and leitura.mb:
-            texto = f"Consumo: {porcento(leitura.memoria)} da memória"
+            texto = _("Usage: {memory} of memory")
             if leitura.processador is not None:
-                texto += f" e {porcento(leitura.processador)} do processador"
+                texto = _("Usage: {memory} of memory and {processor} of processor")
+            texto = texto.format(
+                memory=porcento(leitura.memoria), processor=porcento(leitura.processador or 0)
+            )
         self.consumo.set_label(texto)
         self.leitura = leitura
         self._atualizar_tela_consumo()
@@ -514,18 +524,18 @@ class Janela(Adw.ApplicationWindow):
 
     def _onde_toca(self):
         if self.pid_motor and self.onde == "placa":
-            return "O vídeo é decodificado na placa de vídeo"
+            return _("The video is decoded on the graphics card")
         if self.pid_motor and self.onde == "processador":
-            return "O vídeo é decodificado no processador"
+            return _("The video is decoded on the processor")
         if self.pid_motor:
-            return "Vídeo em pausa, fora da memória"
+            return _("Video paused and out of memory")
         if self.pid_bandeja:
-            return "Papel de parede estático: só o ícone da bandeja está aberto"
-        return "Nada rodando agora"
+            return _("Static wallpaper: only the tray icon is running")
+        return _("Nothing running now")
 
     def _abrir_consumo(self):
         self.tela_consumo = TelaConsumo()
-        self._abrir_pagina(pagina("Consumo", self.tela_consumo))
+        self._abrir_pagina(pagina(_("Usage"), self.tela_consumo))
 
     def _perguntar_situacao(self):
         """Com os ajustes ou o consumo abertos, pergunta onde o vídeo é decodificado."""
@@ -551,14 +561,14 @@ class Janela(Adw.ApplicationWindow):
         self._atualizar_tela_consumo()
         if self.linha_placa is None:
             return
-        texto = "Poupa um pouco de processador, mas usa mais memória e faz a placa gastar mais energia"
+        texto = _("Saves a little processor time, but uses more memory and makes the card draw more power")
         if self.config["placa"]:
             if motivo:
-                texto = f"Usando o processador: {motivo}"
+                texto = _("Using the processor: {reason}").format(reason=motivo)
             elif onde == "placa":
-                texto = "Em uso agora. " + texto
+                texto = _("In use now.") + " " + texto
             elif onde == "processador":
-                texto = "Usando o processador: a placa não decodifica este vídeo"
+                texto = _("Using the processor: the card cannot decode this video")
         self.linha_placa.set_subtitle(texto)
 
     # --- ações ---
@@ -602,7 +612,7 @@ class Janela(Adw.ApplicationWindow):
                 parados = [v for v in comum.ler_config()["parados"] if v != video and os.path.isfile(v)]
                 self._usar(video, parados=[*parados, video])
             else:
-                self.avisos.add_toast(Adw.Toast(title="Não deu para tirar a imagem deste vídeo"))
+                self.avisos.add_toast(Adw.Toast(title=_("Could not take the image from this video")))
             return GLib.SOURCE_REMOVE
 
         self.fila.submit(lambda: GLib.idle_add(terminou, comum.gerar_quadro_parado(video)))
@@ -611,10 +621,10 @@ class Janela(Adw.ApplicationWindow):
         self._usar(video, parados=[v for v in comum.ler_config()["parados"] if v != video])
 
     def _escolher_arquivos(self, *_):
-        filtro = Gtk.FileFilter(name="Vídeos e imagens")
+        filtro = Gtk.FileFilter(name=_("Videos and images"))
         for extensao in comum.VIDEOS + comum.IMAGENS:
             filtro.add_suffix(extensao[1:])
-        dialogo = Gtk.FileDialog(title="Adicionar vídeos e imagens", default_filter=filtro)
+        dialogo = Gtk.FileDialog(title=_("Add videos and images"), default_filter=filtro)
         dialogo.open_multiple(self, None, self._escolheu)
 
     def _escolheu(self, dialogo, resultado):
@@ -627,7 +637,7 @@ class Janela(Adw.ApplicationWindow):
         caminhos = [a.get_path() for a in arquivos]
         validos = [c for c in caminhos if c and c.lower().endswith(comum.VIDEOS + comum.IMAGENS)]
         if len(validos) < len(caminhos):
-            self.avisos.add_toast(Adw.Toast(title="Só dá para adicionar vídeos e imagens JPG, PNG ou WebP"))
+            self.avisos.add_toast(Adw.Toast(title=_("Only videos and JPG, PNG or WebP images can be added")))
         existentes = comum.listar_papeis(self.config)
         novos = [c for c in dict.fromkeys(validos) if c not in existentes]
         if novos:
@@ -673,14 +683,14 @@ class Janela(Adw.ApplicationWindow):
             botao.connect("clicked", lambda *_: (self._fechar_menu(), acao()))
             caixa.append(botao)
 
-        item("Usar como papel de parede", lambda: self._usar(cartao.papel))
+        item(_("Use as wallpaper"), lambda: self._usar(cartao.papel))
         if not cartao.estatico:
-            item("Usar como imagem", lambda: self._usar_como_imagem(cartao.papel))
+            item(_("Use as image"), lambda: self._usar_como_imagem(cartao.papel))
         elif not comum.eh_imagem(cartao.papel):
-            item("Voltar ao vídeo", lambda: self._voltar_ao_video(cartao.papel))
-        item("Mostrar na pasta", lambda: self._mostrar_na_pasta(cartao.papel))
+            item(_("Back to video"), lambda: self._voltar_ao_video(cartao.papel))
+        item(_("Show in folder"), lambda: self._mostrar_na_pasta(cartao.papel))
         if cartao.papel in self.config["extras"]:
-            item("Tirar da lista", lambda: self._tirar(cartao.papel))
+            item(_("Remove from list"), lambda: self._tirar(cartao.papel))
         area = Gdk.Rectangle()
         area.x, area.y, area.width, area.height = int(x), int(y), 1, 1
         menu.set_pointing_to(area)
@@ -700,7 +710,7 @@ class Janela(Adw.ApplicationWindow):
     def _tirar(self, papel):
         self._gravar(extras=[v for v in self.config["extras"] if v != papel])
         self._recarregar()
-        self.avisos.add_toast(Adw.Toast(title="Tirado da lista. O arquivo continua no lugar"))
+        self.avisos.add_toast(Adw.Toast(title=_("Removed from the list. The file stays where it is")))
 
     # --- ajustes ---
 
@@ -718,26 +728,26 @@ class Janela(Adw.ApplicationWindow):
                 grupo, titulo, explicacao, self.config[nome], lambda v: self._gravar(**{nome: v})
             )
 
-        consumo = Adw.PreferencesGroup(title="Desempenho")
-        opcao(consumo, "modo_leve", "Modo leve",
-              "Toca uma cópia do vídeo com até 30 quadros por segundo. O original não muda")
-        self.linha_placa = opcao(consumo, "placa", "Decodificar na placa de vídeo", "")
+        consumo = Adw.PreferencesGroup(title=_("Performance"))
+        opcao(consumo, "modo_leve", _("Light mode"),
+              _("Plays a copy of the video at up to 30 frames per second. The original is not changed"))
+        self.linha_placa = opcao(consumo, "placa", _("Decode on the graphics card"), "")
         self._mostrar_placa("", "")
         self._perguntar_situacao()
-        opcao(consumo, "pausar_maximizado", "Pausar com janela maximizada",
-              "O vídeo para quando uma janela cobre o monitor")
+        opcao(consumo, "pausar_maximizado", _("Pause behind maximized windows"),
+              _("The video stops when a window covers the monitor"))
 
-        exibicao = Adw.PreferencesGroup(title="Exibição")
+        exibicao = Adw.PreferencesGroup(title=_("Display"))
         opcoes = list(comum.AJUSTES)
         ajuste = Adw.ComboRow(
-            title="Encaixe na tela",
-            model=Gtk.StringList.new(["Preencher", "Ajustar à tela", "Esticar"]),
+            title=_("Screen fit"),
+            model=Gtk.StringList.new([_("Fill"), _("Fit"), _("Stretch")]),
             selected=opcoes.index(self.config["ajuste"]),
         )
         explicacoes = (
-            "Ocupa a tela toda e corta a sobra, sem deformar.",
-            "Mostra tudo, sem deformar, com barras pretas se sobrar espaço.",
-            "Ocupa a tela toda sem cortar, mas pode deformar.",
+            _("Covers the whole screen and crops the excess, without distortion."),
+            _("Shows everything, without distortion, with black bars if there is space left."),
+            _("Covers the whole screen without cropping, but may distort."),
         )
 
         def ajustar(linha, _prop=None):
@@ -750,8 +760,8 @@ class Janela(Adw.ApplicationWindow):
         ajuste.connect("notify::selected", ajustar)
         exibicao.add(ajuste)
 
-        som = Adw.PreferencesGroup(title="Som")
-        volume = Adw.ActionRow(title="Volume", sensitive=not self.config["mudo"])
+        som = Adw.PreferencesGroup(title=_("Sound"))
+        volume = Adw.ActionRow(title=_("Volume"), sensitive=not self.config["mudo"])
         regua = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
         regua.set_value(self.config["volume"])
         regua.set_size_request(200, -1)
@@ -762,22 +772,22 @@ class Janela(Adw.ApplicationWindow):
             volume.set_sensitive(ligado)
             self._gravar(mudo=not ligado)
 
-        chave(som, "Tocar o som do vídeo", "Desligado, não abre conexão de som nenhuma",
+        chave(som, _("Play the video sound"), _("When off, no audio connection is opened"),
               not self.config["mudo"], som_ligado)
         som.add(volume)
 
-        sistema = Adw.PreferencesGroup(title="Sistema")
-        chave(sistema, "Abrir com o computador", "Só o papel de parede, sem esta janela",
+        sistema = Adw.PreferencesGroup(title=_("System"))
+        chave(sistema, _("Start with the computer"), _("Only the wallpaper, without this window"),
               autostart_ligado(), ligar_autostart)
-        opcao(sistema, "bandeja", "Ícone na bandeja",
-              "Menu rápido na barra do sistema para abrir, pausar, trocar e desligar")
-        opcao(sistema, "quadro_no_fundo", "Combinar o fundo parado",
-              "Usa o primeiro quadro do vídeo como imagem de fundo. Ao desligar, a sua imagem volta")
+        opcao(sistema, "bandeja", _("Tray icon"),
+              _("Quick menu in the system bar to open, pause, switch and turn off"))
+        opcao(sistema, "quadro_no_fundo", _("Match the still background"),
+              _("Uses the first frame of the video as the background image. Your own image returns when you turn Miragem off"))
 
         for grupo in (exibicao, consumo, som, sistema):
             ajustes.add(grupo)
         self.tela_ajustes = ajustes
-        self._abrir_pagina(pagina("Ajustes", ajustes))
+        self._abrir_pagina(pagina(_("Settings"), ajustes))
 
     def _volume(self, regua):
         if getattr(self, "espera_volume", 0):
@@ -800,18 +810,18 @@ class Janela(Adw.ApplicationWindow):
         nome.add_css_class("title-1")
         caixa.append(nome)
         for texto in (
-            f"Versão {VERSAO}",
-            "Papéis de parede em vídeo e em imagem, num lugar só, gastando pouco.",
-            "O Miragem nasceu do Hidamari, de Jeff Shee e colaboradores.",
+            _("Version {number}").format(number=VERSAO),
+            _("Video and image wallpapers in one place, using few resources."),
+            _("Miragem was born from Hidamari, by Jeff Shee and contributors."),
         ):
             caixa.append(Gtk.Label(label=texto, wrap=True, justify=Gtk.Justification.CENTER))
         enderecos = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, margin_top=8)
         enderecos.add_css_class("boxed-list")
         for titulo, endereco in (
-            ("Página do Miragem", MIRAGEM),
-            ("Contar um problema", MIRAGEM + "/issues"),
-            ("Hidamari, o projeto original", HIDAMARI),
-            ("Licença GPL-3.0 ou posterior", MIRAGEM + "/blob/main/COPYING"),
+            (_("Miragem page"), MIRAGEM),
+            (_("Report a problem"), MIRAGEM + "/issues"),
+            (_("Hidamari, the original project"), HIDAMARI),
+            (_("License: GPL-3.0 or later"), MIRAGEM + "/blob/main/COPYING"),
         ):
             linha = Adw.ActionRow(title=titulo, activatable=True)
             linha.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
@@ -821,12 +831,12 @@ class Janela(Adw.ApplicationWindow):
             enderecos.append(linha)
         caixa.append(enderecos)
         direitos = Gtk.Label(
-            label="Hidamari © 2022 Jeff Shee e colaboradores\nMiragem © 2026 Victor Trindade",
+            label=_("Hidamari © 2022 Jeff Shee and contributors\nMiragem © 2026 Victor Trindade"),
             wrap=True, justify=Gtk.Justification.CENTER,
         )
         direitos.add_css_class("nota")
         caixa.append(direitos)
-        self._abrir_pagina(pagina("Sobre", rolavel(caixa)))
+        self._abrir_pagina(pagina(_("About"), rolavel(caixa)))
 
     def _fechar(self, *_):
         GLib.source_remove(self.relogio)

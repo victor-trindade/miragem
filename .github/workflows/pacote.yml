@@ -15,6 +15,7 @@ jobs:
       - name: Gerar o .deb
         run: |
           ./empacotar.sh
+          dpkg -c dist/*.deb | grep -q idiomas/pt/LC_MESSAGES/miragem.mo
           cd dist && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
       - name: Conferir que o decodificador da placa vem junto
         run: |

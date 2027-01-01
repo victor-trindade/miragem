@@ -43,14 +43,8 @@ PASTA_VIDEOS = os.path.join(PASTA, _nome_local(DIR_VIDEOS, "Vídeos"))
 PASTA_IMAGENS = os.path.join(PASTA, _nome_local(DIR_IMAGENS, "Imagens"))
 # Onde a versão 1.4.0 guardava. Com arquivos, continuam valendo.
 ANTIGAS = [p for p in (os.path.join(d, "Miragem") for d in (DIR_VIDEOS, DIR_IMAGENS)) if p != PASTA]
-PASTAS = [
-    PASTA_VIDEOS,
-    PASTA_IMAGENS,
-    PASTA,
-    *ANTIGAS,
-    os.path.join(DIR_VIDEOS, "Hidamari"),
-    "/usr/share/backgrounds",
-]
+HIDAMARI = os.path.join(DIR_VIDEOS, "Hidamari")
+FUNDOS = "/usr/share/backgrounds"
 VIDEOS = (".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ogv")
 IMAGENS = (".jpg", ".jpeg", ".png", ".webp")
 
@@ -61,6 +55,7 @@ PADRAO = {
     "ativo": True,
     "papel": "",  # vídeo ou imagem dos monitores sem escolha própria
     "monitores": {},  # conector -> vídeo ou imagem
+    "pastas": [],  # pastas fora de ~/Miragem que já foram lidas
     "extras": [],  # arquivos adicionados de fora das pastas
     "mudo": True,
     "volume": 50,
@@ -129,15 +124,34 @@ def nome_do_arquivo(caminho):
     return os.path.splitext(os.path.basename(caminho))[0].replace("_", " ")
 
 
+def _subpastas():
+    try:
+        nomes = sorted(n for n in os.listdir(PASTA) if not n.startswith("."))
+    except OSError:
+        return []
+    pastas_ = [p for p in (os.path.join(PASTA, n) for n in nomes) if os.path.isdir(p)]
+    return sorted(pastas_, key=lambda p: p != PASTA_VIDEOS)
+
+
+def pastas(config):
+    """Pastas da biblioteca que existem. Em ~/Miragem vale qualquer subpasta, com qualquer nome."""
+    todas = [*_subpastas(), PASTA, *config["pastas"], *ANTIGAS, HIDAMARI, FUNDOS]
+    return [p for p in dict.fromkeys(todas) if os.path.isdir(p)]
+
+
+def pastas_a_lembrar(config):
+    """Vídeos vira Videos se o sistema mudar de idioma; o caminho guardado continua valendo."""
+    return list(dict.fromkeys(p for p in (*config["pastas"], *ANTIGAS, HIDAMARI) if os.path.isdir(p)))
+
+
 def listar_papeis(config):
     achados = []
-    for pasta in PASTAS:
-        if os.path.isdir(pasta):
-            achados += [
-                os.path.join(pasta, n)
-                for n in sorted(os.listdir(pasta), key=str.lower)
-                if n.lower().endswith(VIDEOS + IMAGENS)
-            ]
+    for pasta in pastas(config):
+        achados += [
+            os.path.join(pasta, n)
+            for n in sorted(os.listdir(pasta), key=str.lower)
+            if n.lower().endswith(VIDEOS + IMAGENS)
+        ]
     achados += [v for v in config["extras"] if v not in achados and os.path.isfile(v)]
     return achados
 
@@ -212,7 +226,8 @@ def pedir_nome(conexao, nome):
 
 
 def criar_pastas():
-    for pasta in (PASTA_VIDEOS, PASTA_IMAGENS):
+    # Com alguma subpasta, não cria outro par: o idioma do sistema pode ter mudado.
+    for pasta in () if _subpastas() else (PASTA_VIDEOS, PASTA_IMAGENS):
         try:
             os.makedirs(pasta, exist_ok=True)
         except OSError:

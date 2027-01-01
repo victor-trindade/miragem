@@ -14,6 +14,7 @@ import sys
 from gi.repository import Gio, GLib
 
 from miragem import comum
+from miragem.idioma import _
 
 log = logging.getLogger("miragem")
 
@@ -125,7 +126,7 @@ class Bandeja:
             "Status": ("s", "Active" if interface.endswith("Item") else "normal"),
             "IconName": ("s", comum.APP_ID),
             "ItemIsMenu": ("b", False),
-            "Menu": ("o", MENU),
+            _("Menu"): ("o", MENU),
             "Version": ("u", 3),
             "TextDirection": ("s", "ltr"),
             "IconThemePath": ("s", comum.ICONES) if interface.endswith("Item") else ("as", []),
@@ -145,21 +146,21 @@ class Bandeja:
         # Congela a lista: o clique chega pelo número do item.
         self.papeis = comum.listar_papeis(config)
         itens = {
-            ABRIR: ({"label": "Abrir o Miragem"}, []),
-            PROXIMO: ({"label": "Próximo papel de parede", "enabled": len(self.papeis) > 1}, []),
+            ABRIR: ({"label": _("Open Miragem")}, []),
+            PROXIMO: ({"label": _("Next wallpaper"), "enabled": len(self.papeis) > 1}, []),
             TROCAR: (
-                {"label": "Escolher papel de parede", "children-display": "submenu",
+                {"label": _("Choose wallpaper"), "children-display": "submenu",
                  "enabled": bool(self.papeis)},
                 [PRIMEIRO_PAPEL + i for i in range(len(self.papeis))],
             ),
             SEPARADOR: ({"type": "separator"}, []),
-            OCULTAR: ({"label": "Ocultar este ícone"}, []),
-            DESLIGAR: ({"label": "Desligar"}, []),
+            OCULTAR: ({"label": _("Hide this icon")}, []),
+            DESLIGAR: ({"label": _("Turn off")}, []),
         }
         if config["papel"] in config["parados"]:
-            itens[VOLTAR] = ({"label": "Voltar ao vídeo"}, [])
+            itens[VOLTAR] = ({"label": _("Back to video")}, [])
         if self.alternar_pausa:
-            texto = "Continuar o vídeo" if self.pausado() else "Pausar o vídeo"
+            texto = _("Resume video") if self.pausado() else _("Pause video")
             itens[PAUSAR] = ({"label": texto}, [])
         for i, papel in enumerate(self.papeis):
             tipo = "" if comum.eh_estatico(config, papel) else "  (Live)"

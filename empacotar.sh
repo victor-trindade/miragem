@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Gera dist/miragem_VERSAO_all.deb. Só precisa do dpkg-deb.
+# Gera dist/miragem_VERSAO_all.deb. Só precisa do dpkg-deb e do Python.
 set -e
 aqui=$(dirname "$(readlink -f "$0")")
 versao=$(sed -n 's/^VERSAO = "\(.*\)"/\1/p' "$aqui/miragem/__init__.py")
@@ -16,6 +16,7 @@ mkdir -p "$raiz/DEBIAN" "$raiz/usr/bin" "$app/miragem" "$app/dados/icones" \
 install -m 644 "$aqui"/miragem/*.py "$app/miragem/"
 install -m 644 "$aqui/dados/estilo.css" "$app/dados/"
 install -m 644 "$aqui"/dados/icones/*.svg "$app/dados/icones/"
+/usr/bin/python3 "$aqui/idiomas/compilar.py" "$app/dados/idiomas"
 install -m 755 "$aqui/miragem.sh" "$app/"
 install -m 644 "$aqui"/dados/icones/*.svg "$raiz/usr/share/icons/hicolor/scalable/apps/"
 ln -s ../share/miragem/miragem.sh "$raiz/usr/bin/miragem"
@@ -26,13 +27,13 @@ cat > "$raiz/usr/share/doc/miragem/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Miragem
 Source: https://github.com/victor-trindade/miragem
-Comment: Fork do Hidamari, https://github.com/jeffshee/hidamari
+Comment: Fork of Hidamari, https://github.com/jeffshee/hidamari
 
 Files: *
-Copyright: 2022 Jeff Shee e colaboradores do Hidamari
+Copyright: 2022 Jeff Shee and Hidamari contributors
            2026 Victor Trindade
 License: GPL-3.0-or-later
- O texto completo da licença está em /usr/share/common-licenses/GPL-3.
+ The full text of the license is in /usr/share/common-licenses/GPL-3.
 EOF
 
 cat > "$raiz/DEBIAN/control" <<EOF
@@ -46,10 +47,10 @@ Recommends: gstreamer1.0-gl, gstreamer1.0-plugins-bad, va-driver-all, gnome-shel
 Section: utils
 Priority: optional
 Homepage: https://github.com/victor-trindade/miragem
-Description: papéis de parede live e estáticos, gastando pouca memória
- Toca vídeos ou mostra imagens atrás das janelas e dos ícones, com uma
- biblioteca única, ícone na bandeja e pausa automática quando uma janela
- cobre a tela. Derivado do Hidamari.
+Description: video and image wallpapers that use little memory
+ Plays videos or shows images behind windows and icons, with a single
+ library, a tray icon and automatic pause when a window covers the screen.
+ In English and Portuguese. Derived from Hidamari.
 EOF
 
 cat > "$raiz/DEBIAN/postinst" <<'EOF'

@@ -11,6 +11,8 @@ from collections import deque, namedtuple
 
 from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk
 
+from miragem.idioma import _, numero
+
 SEGUNDOS = 3
 PONTOS = 100  # cinco minutos
 ESCALAS = (1, 2, 5, 10, 20, 50, 100)
@@ -21,14 +23,14 @@ Leitura = namedtuple("Leitura", "mb total_mb memoria memoria_outros processador 
 
 
 def porcento(valor):
-    """1,2% abaixo de 10, 45% acima: o Miragem costuma ser a parte pequena."""
+    """1.2% abaixo de 10, 45% acima: o Miragem costuma ser a parte pequena."""
     if 0 < valor < 0.1:
-        return "menos de 0,1%"
-    return (f"{valor:.1f}" if 0 < valor < 9.95 else f"{valor:.0f}").replace(".", ",") + "%"
+        return _("less than {number}%").format(number=numero(0.1, 1))
+    return numero(valor, 1 if 0 < valor < 9.95 else 0) + "%"
 
 
 def tamanho(mb):
-    return f"{mb:.0f} MB" if mb < 1024 else f"{mb / 1024:.1f} GB".replace(".", ",")
+    return numero(mb) + " MB" if mb < 1024 else numero(mb / 1024, 1) + " GB"
 
 
 class Medidor:
@@ -180,7 +182,7 @@ class Cartao(Gtk.Box):
         self.grafico = Grafico(cor)
         self.escala = _texto("nota", xalign=1, hexpand=True, wrap=False)
         topo = Gtk.Box(margin_top=6)
-        topo.append(_texto("nota", label="Miragem, últimos 5 minutos", wrap=False))
+        topo.append(_texto("nota", label=_("Miragem, last 5 minutes"), wrap=False))
         topo.append(self.escala)
         for item in (
             _texto("titulo", label=titulo), self.valor, self.detalhe,
@@ -189,34 +191,37 @@ class Cartao(Gtk.Box):
             self.append(item)
 
     def mostrar(self, meu, outros, detalhe, historico):
-        self.valor.set_label("medindo…" if meu is None else porcento(meu))
+        self.valor.set_label(_("measuring…") if meu is None else porcento(meu))
         self.detalhe.set_label(detalhe)
         meu, outros = meu or 0, outros or 0
         self.barra.mostrar(meu, outros)
         partes = (
-            (self.cor, "Miragem", meu), (CINZA, "Outros", outros),
-            (CINZA + "55", "Livre", max(0, 100 - meu - outros)),
+            (self.cor, "Miragem", meu), (CINZA, _("Others"), outros),
+            (CINZA + "55", _("Free"), max(0, 100 - meu - outros)),
         )
         self.legenda.set_markup("   ".join(
             f'<span color="{cor}">●</span>\u00a0{nome}\u00a0{GLib.markup_escape_text(porcento(v)).replace(" ", chr(160))}'
             for cor, nome, v in partes
         ))
         self.grafico.mostrar(historico)
-        self.escala.set_label(f"escala até {self.grafico.teto}%")
+        self.escala.set_label(_("scale up to {number}%").format(number=self.grafico.teto))
 
 
 class TelaConsumo(Gtk.ScrolledWindow):
     def __init__(self):
         super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         self.onde = _texto("onde")
-        self.memoria = Cartao("Memória RAM", ROSA, "ram")
-        self.processador = Cartao("Processador", LARANJA, "cpu")
+        self.memoria = Cartao(_("RAM"), ROSA, "ram")
+        self.processador = Cartao(_("Processor"), LARANJA, "cpu")
         caixa = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, spacing=14,
             margin_top=6, margin_bottom=22, margin_start=16, margin_end=16,
         )
-        nota = _texto("nota", label="100% é o computador inteiro. O gráfico anota só enquanto "
-                                    "esta janela está aberta, e ela conta em Outros.")
+        nota = _texto("nota", label=_(
+            # xgettext:no-python-format
+            "100% is the whole computer. The chart only records while this window is open, "
+            "and the window counts under Others."
+        ))
         for item in (self.onde, self.memoria, self.processador, nota):
             caixa.append(item)
         self.set_child(caixa)
@@ -227,9 +232,12 @@ class TelaConsumo(Gtk.ScrolledWindow):
             return
         self.memoria.mostrar(
             leitura.memoria, leitura.memoria_outros,
-            f"{tamanho(leitura.mb)} de {tamanho(leitura.total_mb)}", [m for m, _p in historico],
+            _("{used} of {total}").format(
+                used=tamanho(leitura.mb), total=tamanho(leitura.total_mb)
+            ),
+            [m for m, _p in historico],
         )
         self.processador.mostrar(
             leitura.processador, leitura.processador_outros,
-            f"de todos os {os.cpu_count()} núcleos juntos", [p for _m, p in historico],
+            _("of all {number} cores together").format(number=os.cpu_count()), [p for _m, p in historico],
         )

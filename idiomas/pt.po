@@ -1,0 +1,501 @@
+# Miragem em português.
+msgid ""
+msgstr ""
+"Project-Id-Version: Miragem\n"
+"Language: pt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: miragem/bandeja.py miragem/janela.py
+msgid "Menu"
+msgstr "Menu"
+
+#: miragem/bandeja.py
+msgid "Open Miragem"
+msgstr "Abrir o Miragem"
+
+#: miragem/bandeja.py
+msgid "Next wallpaper"
+msgstr "Próximo papel de parede"
+
+#: miragem/bandeja.py
+msgid "Choose wallpaper"
+msgstr "Escolher papel de parede"
+
+#: miragem/bandeja.py
+msgid "Hide this icon"
+msgstr "Ocultar este ícone"
+
+#: miragem/bandeja.py
+msgid "Turn off"
+msgstr "Desligar"
+
+#: miragem/bandeja.py miragem/janela.py
+msgid "Back to video"
+msgstr "Voltar ao vídeo"
+
+#: miragem/bandeja.py
+msgid "Resume video"
+msgstr "Continuar o vídeo"
+
+#: miragem/bandeja.py
+msgid "Pause video"
+msgstr "Pausar o vídeo"
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "less than {number}%"
+msgstr "menos de {number}%"
+
+#: miragem/consumo.py
+msgid "Miragem, last 5 minutes"
+msgstr "Miragem, últimos 5 minutos"
+
+#: miragem/consumo.py
+msgid "measuring…"
+msgstr "medindo…"
+
+#: miragem/consumo.py
+msgid "Others"
+msgstr "Outros"
+
+#: miragem/consumo.py
+msgid "Free"
+msgstr "Livre"
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "scale up to {number}%"
+msgstr "escala até {number}%"
+
+#: miragem/consumo.py
+msgid "RAM"
+msgstr "Memória RAM"
+
+#: miragem/consumo.py
+msgid "Processor"
+msgstr "Processador"
+
+#: miragem/consumo.py
+#, no-python-format
+msgid "100% is the whole computer. The chart only records while this window is open, and the window counts under Others."
+msgstr "100% é o computador inteiro. O gráfico anota só enquanto esta janela está aberta, e ela conta em Outros."
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "{used} of {total}"
+msgstr "{used} de {total}"
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "of all {number} cores together"
+msgstr "de todos os {number} núcleos juntos"
+
+#. Translators: the decimal separator of your language, "." or ","
+#: miragem/idioma.py
+msgid "."
+msgstr ","
+
+#: miragem/janela.py
+msgid "Live"
+msgstr "Live"
+
+#: miragem/janela.py
+msgid "Could not open"
+msgstr "Não foi possível abrir"
+
+#: miragem/janela.py
+msgid "Turn Miragem on or off"
+msgstr "Ligar ou desligar o Miragem"
+
+#: miragem/janela.py
+msgid "Add videos and images"
+msgstr "Adicionar vídeos e imagens"
+
+#: miragem/janela.py
+msgid "Library"
+msgstr "Biblioteca"
+
+#: miragem/janela.py
+msgid "All"
+msgstr "Todos"
+
+#: miragem/janela.py
+msgid "Static"
+msgstr "Estáticos"
+
+#: miragem/janela.py
+msgid "Where to apply"
+msgstr "Onde aplicar"
+
+#: miragem/janela.py
+msgid "Nothing here yet"
+msgstr "Nada por aqui ainda"
+
+#: miragem/janela.py
+msgid "Add a video or an image, or drag the file onto this window."
+msgstr "Adicione um vídeo ou uma imagem, ou arraste o arquivo para esta janela."
+
+#: miragem/janela.py
+msgid "See usage"
+msgstr "Ver o consumo"
+
+#: miragem/janela.py
+msgid "Usage"
+msgstr "Consumo"
+
+#: miragem/janela.py
+msgid "Memory and processor"
+msgstr "Memória e processador"
+
+#: miragem/janela.py
+msgid "Settings"
+msgstr "Ajustes"
+
+#: miragem/janela.py
+msgid "Screen fit, performance, sound and system"
+msgstr "Encaixe, desempenho, som e sistema"
+
+#: miragem/janela.py
+msgid "About"
+msgstr "Sobre"
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Version {number}"
+msgstr "Versão {number}"
+
+#: miragem/janela.py
+msgid "Open the Miragem folder"
+msgstr "Abrir a pasta do Miragem"
+
+#: miragem/janela.py
+msgid "Put your videos and images there"
+msgstr "Coloque ali seus vídeos e imagens"
+
+#: miragem/janela.py
+msgid "All monitors"
+msgstr "Todos os monitores"
+
+#: miragem/janela.py
+msgid "Monitor"
+msgstr "Monitor"
+
+#: miragem/janela.py
+msgid "Off"
+msgstr "Desligado"
+
+#: miragem/janela.py
+msgid "Static wallpaper"
+msgstr "Papel de parede estático"
+
+#: miragem/janela.py
+msgid "Starting"
+msgstr "Iniciando"
+
+#: miragem/janela.py
+msgid "Playing, pauses when a window fills the screen"
+msgstr "No ar, com pausa quando uma janela ocupa a tela"
+
+#: miragem/janela.py
+msgid "Playing"
+msgstr "No ar"
+
+#: miragem/janela.py
+msgid "Usage: nothing running now"
+msgstr "Consumo: nada rodando agora"
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Usage: {memory} of memory"
+msgstr "Consumo: {memory} da memória"
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Usage: {memory} of memory and {processor} of processor"
+msgstr "Consumo: {memory} da memória e {processor} do processador"
+
+#: miragem/janela.py
+msgid "The video is decoded on the graphics card"
+msgstr "O vídeo é decodificado na placa de vídeo"
+
+#: miragem/janela.py
+msgid "The video is decoded on the processor"
+msgstr "O vídeo é decodificado no processador"
+
+#: miragem/janela.py
+msgid "Video paused and out of memory"
+msgstr "Vídeo em pausa, fora da memória"
+
+#: miragem/janela.py
+msgid "Static wallpaper: only the tray icon is running"
+msgstr "Papel de parede estático: só o ícone da bandeja está aberto"
+
+#: miragem/janela.py
+msgid "Nothing running now"
+msgstr "Nada rodando agora"
+
+#: miragem/janela.py
+msgid "Saves a little processor time, but uses more memory and makes the card draw more power"
+msgstr "Poupa um pouco de processador, mas usa mais memória e faz a placa gastar mais energia"
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Using the processor: {reason}"
+msgstr "Usando o processador: {reason}"
+
+#: miragem/janela.py
+msgid "In use now."
+msgstr "Em uso agora."
+
+#: miragem/janela.py
+msgid "Using the processor: the card cannot decode this video"
+msgstr "Usando o processador: a placa não decodifica este vídeo"
+
+#: miragem/janela.py
+msgid "Could not take the image from this video"
+msgstr "Não deu para tirar a imagem deste vídeo"
+
+#: miragem/janela.py
+msgid "Videos and images"
+msgstr "Vídeos e imagens"
+
+#: miragem/janela.py
+msgid "Only videos and JPG, PNG or WebP images can be added"
+msgstr "Só dá para adicionar vídeos e imagens JPG, PNG ou WebP"
+
+#: miragem/janela.py
+msgid "Use as wallpaper"
+msgstr "Usar como papel de parede"
+
+#: miragem/janela.py
+msgid "Use as image"
+msgstr "Usar como imagem"
+
+#: miragem/janela.py
+msgid "Show in folder"
+msgstr "Mostrar na pasta"
+
+#: miragem/janela.py
+msgid "Remove from list"
+msgstr "Tirar da lista"
+
+#: miragem/janela.py
+msgid "Removed from the list. The file stays where it is"
+msgstr "Tirado da lista. O arquivo continua no lugar"
+
+#: miragem/janela.py
+msgid "Performance"
+msgstr "Desempenho"
+
+#: miragem/janela.py
+msgid "Light mode"
+msgstr "Modo leve"
+
+#: miragem/janela.py
+msgid "Plays a copy of the video at up to 30 frames per second. The original is not changed"
+msgstr "Toca uma cópia do vídeo com até 30 quadros por segundo. O original não muda"
+
+#: miragem/janela.py
+msgid "Decode on the graphics card"
+msgstr "Decodificar na placa de vídeo"
+
+#: miragem/janela.py
+msgid "Pause behind maximized windows"
+msgstr "Pausar com janela maximizada"
+
+#: miragem/janela.py
+msgid "The video stops when a window covers the monitor"
+msgstr "O vídeo para quando uma janela cobre o monitor"
+
+#: miragem/janela.py
+msgid "Display"
+msgstr "Exibição"
+
+#: miragem/janela.py
+msgid "Screen fit"
+msgstr "Encaixe na tela"
+
+#: miragem/janela.py
+msgid "Fill"
+msgstr "Preencher"
+
+#: miragem/janela.py
+msgid "Fit"
+msgstr "Ajustar à tela"
+
+#: miragem/janela.py
+msgid "Stretch"
+msgstr "Esticar"
+
+#: miragem/janela.py
+msgid "Covers the whole screen and crops the excess, without distortion."
+msgstr "Ocupa a tela toda e corta a sobra, sem deformar."
+
+#: miragem/janela.py
+msgid "Shows everything, without distortion, with black bars if there is space left."
+msgstr "Mostra tudo, sem deformar, com barras pretas se sobrar espaço."
+
+#: miragem/janela.py
+msgid "Covers the whole screen without cropping, but may distort."
+msgstr "Ocupa a tela toda sem cortar, mas pode deformar."
+
+#: miragem/janela.py
+msgid "Sound"
+msgstr "Som"
+
+#: miragem/janela.py
+msgid "Volume"
+msgstr "Volume"
+
+#: miragem/janela.py
+msgid "Play the video sound"
+msgstr "Tocar o som do vídeo"
+
+#: miragem/janela.py
+msgid "When off, no audio connection is opened"
+msgstr "Desligado, não abre conexão de som nenhuma"
+
+#: miragem/janela.py
+msgid "System"
+msgstr "Sistema"
+
+#: miragem/janela.py
+msgid "Start with the computer"
+msgstr "Abrir com o computador"
+
+#: miragem/janela.py
+msgid "Only the wallpaper, without this window"
+msgstr "Só o papel de parede, sem esta janela"
+
+#: miragem/janela.py
+msgid "Tray icon"
+msgstr "Ícone na bandeja"
+
+#: miragem/janela.py
+msgid "Quick menu in the system bar to open, pause, switch and turn off"
+msgstr "Menu rápido na barra do sistema para abrir, pausar, trocar e desligar"
+
+#: miragem/janela.py
+msgid "Match the still background"
+msgstr "Combinar o fundo parado"
+
+#: miragem/janela.py
+msgid "Uses the first frame of the video as the background image. Your own image returns when you turn Miragem off"
+msgstr "Usa o primeiro quadro do vídeo como imagem de fundo. Ao desligar, a sua imagem volta"
+
+#: miragem/janela.py
+msgid "Video and image wallpapers in one place, using few resources."
+msgstr "Papéis de parede em vídeo e em imagem, num lugar só, gastando pouco."
+
+#: miragem/janela.py
+msgid "Miragem was born from Hidamari, by Jeff Shee and contributors."
+msgstr "O Miragem nasceu do Hidamari, de Jeff Shee e colaboradores."
+
+#: miragem/janela.py
+msgid "Miragem page"
+msgstr "Página do Miragem"
+
+#: miragem/janela.py
+msgid "Report a problem"
+msgstr "Contar um problema"
+
+#: miragem/janela.py
+msgid "Hidamari, the original project"
+msgstr "Hidamari, o projeto original"
+
+#: miragem/janela.py
+msgid "License: GPL-3.0 or later"
+msgstr "Licença GPL-3.0 ou posterior"
+
+#: miragem/janela.py
+msgid ""
+"Hidamari © 2022 Jeff Shee and contributors\n"
+"Miragem © 2026 Victor Trindade"
+msgstr "Hidamari © 2022 Jeff Shee e colaboradores\nMiragem © 2026 Victor Trindade"
+
+#: miragem/leve.py
+msgid "the video did not open"
+msgstr "vídeo não abriu"
+
+#: miragem/motor.py
+#, python-format
+msgid "video output: %s"
+msgstr "saída de vídeo: %s"
+
+#: miragem/motor.py
+msgid "no video output available"
+msgstr "nenhuma saída de vídeo disponível"
+
+#: miragem/motor.py
+#, python-format
+msgid "%s: the image did not open: %s"
+msgstr "%s: imagem não abriu: %s"
+
+#: miragem/motor.py
+#, python-format
+msgid "%s: video not found: %s"
+msgstr "%s: vídeo não encontrado: %s"
+
+#: miragem/motor.py
+msgid "there is no OpenGL output"
+msgstr "não há saída OpenGL"
+
+#: miragem/motor.py
+msgid "the card did not respond in time"
+msgstr "a placa não respondeu a tempo"
+
+#: miragem/motor.py
+#, python-format
+msgid "%s: the card cannot decode this format"
+msgstr "%s: a placa não decodifica este formato"
+
+#: miragem/motor.py
+msgid "the card failed while playing the video"
+msgstr "a placa falhou ao tocar o vídeo"
+
+#: miragem/motor.py
+#, python-format
+msgid "preparing the light copy of %s"
+msgstr "preparando a cópia leve de %s"
+
+#: miragem/motor.py
+#, python-format
+msgid "no frame for the background: %s"
+msgstr "sem quadro para o fundo: %s"
+
+#: miragem/motor.py
+msgid "miragem: no access to the display"
+msgstr "miragem: sem acesso à tela"
+
+#: miragem/motor.py
+msgid "already running"
+msgstr "já está rodando"
+
+#: miragem/placa.py
+#, python-format
+msgid "no decoder on the card: %s"
+msgstr "sem decodificador na placa: %s"
+
+#: miragem/placa.py
+#, python-brace-format
+msgid "the package {name} is not installed"
+msgstr "falta instalar o pacote {name}"
+
+#: miragem/placa.py
+msgid "the card driver was updated; restart the computer"
+msgstr "o driver da placa foi atualizado; reinicie o computador"
+
+#: miragem/placa.py
+msgid "the card driver did not respond"
+msgstr "o driver da placa não respondeu"
+
+#: miragem/placa.py
+msgid "there is no decoder for this card, or its VA-API driver is missing"
+msgstr "não há decodificador para esta placa, ou falta o driver VA-API dela"
+
+#: miragem/placa.py
+#, python-format
+msgid "decoding on the card turned off: %s"
+msgstr "decodificação na placa desligada: %s"

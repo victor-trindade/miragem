@@ -1,0 +1,504 @@
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Miragem\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: miragem/bandeja.py miragem/janela.py
+msgid "Menu"
+msgstr ""
+
+#: miragem/bandeja.py
+msgid "Open Miragem"
+msgstr ""
+
+#: miragem/bandeja.py
+msgid "Next wallpaper"
+msgstr ""
+
+#: miragem/bandeja.py
+msgid "Choose wallpaper"
+msgstr ""
+
+#: miragem/bandeja.py
+msgid "Hide this icon"
+msgstr ""
+
+#: miragem/bandeja.py
+msgid "Turn off"
+msgstr ""
+
+#: miragem/bandeja.py miragem/janela.py
+msgid "Back to video"
+msgstr ""
+
+#: miragem/bandeja.py
+msgid "Resume video"
+msgstr ""
+
+#: miragem/bandeja.py
+msgid "Pause video"
+msgstr ""
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "less than {number}%"
+msgstr ""
+
+#: miragem/consumo.py
+msgid "Miragem, last 5 minutes"
+msgstr ""
+
+#: miragem/consumo.py
+msgid "measuring…"
+msgstr ""
+
+#: miragem/consumo.py
+msgid "Others"
+msgstr ""
+
+#: miragem/consumo.py
+msgid "Free"
+msgstr ""
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "scale up to {number}%"
+msgstr ""
+
+#: miragem/consumo.py
+msgid "RAM"
+msgstr ""
+
+#: miragem/consumo.py
+msgid "Processor"
+msgstr ""
+
+#: miragem/consumo.py
+#, no-python-format
+msgid "100% is the whole computer. The chart only records while this window is open, and the window counts under Others."
+msgstr ""
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "{used} of {total}"
+msgstr ""
+
+#: miragem/consumo.py
+#, python-brace-format
+msgid "of all {number} cores together"
+msgstr ""
+
+#. Translators: the decimal separator of your language, "." or ","
+#: miragem/idioma.py
+msgid "."
+msgstr ""
+
+#: miragem/janela.py
+msgid "Live"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Could not open"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Turn Miragem on or off"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Add videos and images"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Library"
+msgstr ""
+
+#: miragem/janela.py
+msgid "All"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Static"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Where to apply"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Nothing here yet"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Add a video or an image, or drag the file onto this window."
+msgstr ""
+
+#: miragem/janela.py
+msgid "See usage"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Usage"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Memory and processor"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Settings"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Screen fit, performance, sound and system"
+msgstr ""
+
+#: miragem/janela.py
+msgid "About"
+msgstr ""
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Version {number}"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Open the Miragem folder"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Put your videos and images there"
+msgstr ""
+
+#: miragem/janela.py
+msgid "All monitors"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Monitor"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Off"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Static wallpaper"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Starting"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Playing, pauses when a window fills the screen"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Playing"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Usage: nothing running now"
+msgstr ""
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Usage: {memory} of memory"
+msgstr ""
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Usage: {memory} of memory and {processor} of processor"
+msgstr ""
+
+#: miragem/janela.py
+msgid "The video is decoded on the graphics card"
+msgstr ""
+
+#: miragem/janela.py
+msgid "The video is decoded on the processor"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Video paused and out of memory"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Static wallpaper: only the tray icon is running"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Nothing running now"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Saves a little processor time, but uses more memory and makes the card draw more power"
+msgstr ""
+
+#: miragem/janela.py
+#, python-brace-format
+msgid "Using the processor: {reason}"
+msgstr ""
+
+#: miragem/janela.py
+msgid "In use now."
+msgstr ""
+
+#: miragem/janela.py
+msgid "Using the processor: the card cannot decode this video"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Could not take the image from this video"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Videos and images"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Only videos and JPG, PNG or WebP images can be added"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Use as wallpaper"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Use as image"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Show in folder"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Remove from list"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Removed from the list. The file stays where it is"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Performance"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Light mode"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Plays a copy of the video at up to 30 frames per second. The original is not changed"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Decode on the graphics card"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Pause behind maximized windows"
+msgstr ""
+
+#: miragem/janela.py
+msgid "The video stops when a window covers the monitor"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Display"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Screen fit"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Fill"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Fit"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Stretch"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Covers the whole screen and crops the excess, without distortion."
+msgstr ""
+
+#: miragem/janela.py
+msgid "Shows everything, without distortion, with black bars if there is space left."
+msgstr ""
+
+#: miragem/janela.py
+msgid "Covers the whole screen without cropping, but may distort."
+msgstr ""
+
+#: miragem/janela.py
+msgid "Sound"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Volume"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Play the video sound"
+msgstr ""
+
+#: miragem/janela.py
+msgid "When off, no audio connection is opened"
+msgstr ""
+
+#: miragem/janela.py
+msgid "System"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Start with the computer"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Only the wallpaper, without this window"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Tray icon"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Quick menu in the system bar to open, pause, switch and turn off"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Match the still background"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Uses the first frame of the video as the background image. Your own image returns when you turn Miragem off"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Video and image wallpapers in one place, using few resources."
+msgstr ""
+
+#: miragem/janela.py
+msgid "Miragem was born from Hidamari, by Jeff Shee and contributors."
+msgstr ""
+
+#: miragem/janela.py
+msgid "Miragem page"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Report a problem"
+msgstr ""
+
+#: miragem/janela.py
+msgid "Hidamari, the original project"
+msgstr ""
+
+#: miragem/janela.py
+msgid "License: GPL-3.0 or later"
+msgstr ""
+
+#: miragem/janela.py
+msgid ""
+"Hidamari © 2022 Jeff Shee and contributors\n"
+"Miragem © 2026 Victor Trindade"
+msgstr ""
+
+#: miragem/leve.py
+msgid "the video did not open"
+msgstr ""
+
+#: miragem/motor.py
+#, python-format
+msgid "video output: %s"
+msgstr ""
+
+#: miragem/motor.py
+msgid "no video output available"
+msgstr ""
+
+#: miragem/motor.py
+#, python-format
+msgid "%s: the image did not open: %s"
+msgstr ""
+
+#: miragem/motor.py
+#, python-format
+msgid "%s: video not found: %s"
+msgstr ""
+
+#: miragem/motor.py
+msgid "there is no OpenGL output"
+msgstr ""
+
+#: miragem/motor.py
+msgid "the card did not respond in time"
+msgstr ""
+
+#: miragem/motor.py
+#, python-format
+msgid "%s: the card cannot decode this format"
+msgstr ""
+
+#: miragem/motor.py
+msgid "the card failed while playing the video"
+msgstr ""
+
+#: miragem/motor.py
+#, python-format
+msgid "preparing the light copy of %s"
+msgstr ""
+
+#: miragem/motor.py
+#, python-format
+msgid "no frame for the background: %s"
+msgstr ""
+
+#: miragem/motor.py
+msgid "miragem: no access to the display"
+msgstr ""
+
+#: miragem/motor.py
+msgid "already running"
+msgstr ""
+
+#: miragem/placa.py
+#, python-format
+msgid "no decoder on the card: %s"
+msgstr ""
+
+#: miragem/placa.py
+#, python-brace-format
+msgid "the package {name} is not installed"
+msgstr ""
+
+#: miragem/placa.py
+msgid "the card driver was updated; restart the computer"
+msgstr ""
+
+#: miragem/placa.py
+msgid "the card driver did not respond"
+msgstr ""
+
+#: miragem/placa.py
+msgid "there is no decoder for this card, or its VA-API driver is missing"
+msgstr ""
+
+#: miragem/placa.py
+#, python-format
+msgid "decoding on the card turned off: %s"
+msgstr ""

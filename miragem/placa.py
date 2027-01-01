@@ -13,6 +13,7 @@ import os
 from gi.repository import Gst
 
 from miragem import comum
+from miragem.idioma import _
 
 log = logging.getLogger("miragem")
 
@@ -63,7 +64,7 @@ def iniciar(ligada):
         _bloquear()
     elif not _fabricas:
         _motivo = _o_que_falta()
-        log.info("sem decodificador na placa: %s", _motivo)
+        log.info(_("no decoder on the card: %s"), _motivo)
         # Não deixa esta resposta guardada: na próxima vez, o GStreamer confere de novo.
         registro = os.environ.get("GST_REGISTRY", "")
         if registro.startswith(comum.DIR_CACHE) and os.path.exists(registro):
@@ -80,13 +81,13 @@ def _o_que_falta():
     versoes = _versoes_nvidia()
     plugin = Gst.Registry.get().find_plugin("nvcodec" if versoes else "va")
     if plugin is None:
-        return f"falta instalar o pacote {PACOTE}"
+        return _("the package {name} is not installed").format(name=PACOTE)
     if versoes:
         numero = versoes[1].rpartition(".so.")[2]
         if numero and numero not in versoes[0]:
-            return "o driver da placa foi atualizado; reinicie o computador"
-        return "o driver da placa não respondeu"
-    return "não há decodificador para esta placa, ou falta o driver VA-API dela"
+            return _("the card driver was updated; restart the computer")
+        return _("the card driver did not respond")
+    return _("there is no decoder for this card, or its VA-API driver is missing")
 
 
 def disponivel():
@@ -102,7 +103,7 @@ def desistir(motivo):
     """A placa falhou: até o Miragem abrir de novo, só o processador."""
     global _motivo
     _motivo = motivo
-    log.warning("decodificação na placa desligada: %s", motivo)
+    log.warning(_("decoding on the card turned off: %s"), motivo)
     _bloquear()
 
 

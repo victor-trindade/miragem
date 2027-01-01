@@ -28,6 +28,7 @@ from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gst, Gtk, Wnck  # n
 
 from miragem import comum, placa
 from miragem.bandeja import Bandeja, virar
+from miragem.idioma import _
 
 log = logging.getLogger("miragem")
 
@@ -66,9 +67,9 @@ def criar_saida_de_video(nomes=("xvimagesink", "glimagesink", "ximagesink")):
         pronto = saida.set_state(Gst.State.READY) != Gst.StateChangeReturn.FAILURE
         saida.set_state(Gst.State.NULL)
         if pronto:
-            log.info("saída de vídeo: %s", nome)
+            log.info(_("video output: %s"), nome)
             return saida
-    raise RuntimeError("nenhuma saída de vídeo disponível")
+    raise RuntimeError(_("no video output available"))
 
 
 class Moldura:
@@ -147,7 +148,7 @@ class TelaImagem(Moldura):
                 l, a = max(1, round(l * escala)), max(1, round(a * escala))
             inteira = GdkPixbuf.Pixbuf.new_from_file_at_scale(self.original, l, a, False)
         except (GLib.Error, TypeError, ZeroDivisionError) as e:
-            log.warning("%s: imagem não abriu: %s", self.conector, e)
+            log.warning(_("%s: the image did not open: %s"), self.conector, e)
             return
         visivel_l, visivel_a = min(l, largura), min(a, altura)
         x, y = (l - visivel_l) // 2, (a - visivel_a) // 2
@@ -222,7 +223,7 @@ class TelaVideo(Moldura):
 
     def _montar(self):
         if not self.video or not os.path.isfile(self.video):
-            log.warning("%s: vídeo não encontrado: %s", self.conector, self.video)
+            log.warning(_("%s: video not found: %s"), self.conector, self.video)
             self.janela.hide()
             return
         self.montando = True
@@ -232,7 +233,7 @@ class TelaVideo(Moldura):
             try:
                 self.saida = criar_saida_de_video(("glimagesink",))
             except RuntimeError:
-                placa.desistir("não há saída OpenGL")
+                placa.desistir(_("there is no OpenGL output"))
                 self.na_placa = False
         if not self.na_placa:
             self.saida = criar_saida_de_video()
@@ -282,7 +283,7 @@ class TelaVideo(Moldura):
 
     def _placa_demorou(self):
         self.espera_placa = 0
-        self._voltar_ao_processador("a placa não respondeu a tempo")
+        self._voltar_ao_processador(_("the card did not respond in time"))
         return GLib.SOURCE_REMOVE
 
     def _voltar_ao_processador(self, falha=None):
@@ -312,7 +313,7 @@ class TelaVideo(Moldura):
             return
         if msg.type == Gst.MessageType.ASYNC_DONE and self.montando:
             if self.na_placa and not self.decodificadores_da_placa:
-                log.info("%s: a placa não decodifica este formato", self.conector)
+                log.info(_("%s: the card cannot decode this format"), self.conector)
                 self._voltar_ao_processador()
                 return
             self._cancelar_espera_da_placa()
@@ -332,7 +333,7 @@ class TelaVideo(Moldura):
             log.error("%s: %s (%s)", self.conector, erro.message, detalhe)
             if self.na_placa:
                 self._guardar_posicao()
-                self._voltar_ao_processador("a placa falhou ao tocar o vídeo")
+                self._voltar_ao_processador(_("the card failed while playing the video"))
             else:
                 self._soltar()
 
@@ -482,7 +483,7 @@ class CopiasLeves:
             return copia
         # Uma conversão por vez; as outras são pedidas de novo quando esta acabar.
         if self.processo is None and copia not in self.recusados:
-            log.info("preparando a cópia leve de %s", video)
+            log.info(_("preparing the light copy of %s"), video)
             self.processo = Gio.Subprocess.new(
                 comum.comando("leve", video, copia, str(largura), str(altura)),
                 Gio.SubprocessFlags.NONE,
@@ -548,7 +549,7 @@ class Fundo:
         try:
             processo.wait_check_finish(resultado)
         except GLib.Error as e:
-            log.warning("sem quadro para o fundo: %s", e.message)
+            log.warning(_("no frame for the background: %s"), e.message)
             return
         if papel == self.papel:
             self._aplicar(imagem)
@@ -779,11 +780,11 @@ def main():
     logging.basicConfig(level=logging.INFO, format="miragem: %(message)s")
     GLib.set_prgname("miragem")
     if not Gtk.init_check(sys.argv)[0]:
-        sys.exit("miragem: sem acesso à tela")
+        sys.exit(_("miragem: no access to the display"))
     # Um motor por sessão. O nome também é como a janela sabe que ele está no ar.
     con = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     if not comum.pedir_nome(con, comum.MOTOR_ID):
-        log.info("já está rodando")
+        log.info(_("already running"))
         return
     config = comum.com_quadros(comum.ler_config())
     if not config["ativo"]:

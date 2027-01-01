@@ -13,6 +13,8 @@ import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, Gst
 
+from miragem.idioma import _
+
 NAO_COMPENSA = 3
 DURACAO_MAXIMA = 5 * 60 * Gst.SECOND
 QUADROS = 30
@@ -28,7 +30,7 @@ def sondar(video):
     try:
         tocador.set_state(Gst.State.PAUSED)
         if tocador.get_state(15 * Gst.SECOND)[0] != Gst.StateChangeReturn.SUCCESS:
-            raise RuntimeError("vídeo não abriu")
+            raise RuntimeError(_("the video did not open"))
         formato = saida.get_static_pad("sink").get_current_caps().get_structure(0)
         _ok, num, den = formato.get_fraction("framerate")
         _ok, duracao = tocador.query_duration(Gst.Format.TIME)

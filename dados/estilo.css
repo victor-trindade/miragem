@@ -33,3 +33,5 @@ flowbox.videos > flowboxchild { padding: 0; background: none; border-radius: 14p
 .cartao-consumo .cpu { color: #ff9a5a; }
 .onde { font-weight: 700; }
 .nota { font-size: .85em; opacity: .7; }
+.cartao-consumo .detalhe { font-weight: 600; margin-top: -6px; }
+.legenda-consumo { font-size: .88em; }

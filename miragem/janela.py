@@ -16,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
 from miragem import VERSAO, comum
-from miragem.consumo import SEGUNDOS, Medidor, TelaConsumo
+from miragem.consumo import SEGUNDOS, Medidor, TelaConsumo, porcento
 
 HIDAMARI = "https://github.com/jeffshee/hidamari"
 MIRAGEM = "https://github.com/victor-trindade/miragem"
@@ -406,10 +406,10 @@ class Janela(Adw.ApplicationWindow):
     def _mostrar_consumo(self):
         leitura = self.medidor.ler(self.pid_motor or self.pid_bandeja)
         texto = "Consumo: nada rodando agora"
-        if leitura and leitura[0]:
-            texto = f"Consumo: {leitura[0]:.0f} MB de memória"
-            if leitura[1] is not None:
-                texto += f" e {leitura[1]:.0f}% de um núcleo"
+        if leitura and leitura.mb:
+            texto = f"Consumo: {porcento(leitura.memoria)} da memória"
+            if leitura.processador is not None:
+                texto += f" e {porcento(leitura.processador)} do processador"
         self.consumo.set_label(texto)
         self.leitura = leitura
         self._atualizar_tela_consumo()

@@ -52,17 +52,17 @@ Os dois são livres, e a escolha depende do que você precisa.
 
 ## Quanto ele gasta
 
-Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por segundo), num AMD FX-8350 com Ubuntu 24.04, GNOME em X11 e um monitor. A memória é a PSS, somada entre os processos do programa. O processador é a porcentagem de **um** núcleo.
+Medido em 31/12/2026 com o mesmo vídeo de 11 segundos (1080p, 60 quadros por segundo), num AMD FX-8350 com Ubuntu 24.04, GNOME em X11 e um monitor. A memória é a PSS, somada entre os processos do programa. O processador é a porcentagem do computador inteiro, com os 8 núcleos juntos, como na página Consumo.
 
 | Situação | Memória | Processador |
 |---|---|---|
-| Miragem tocando, modo leve | 80 a 92 MB | 25% |
-| Miragem tocando na placa de vídeo, modo leve | 170 a 230 MB, mais cerca de 160 MB na placa | 9 a 13% |
+| Miragem tocando, modo leve | 80 a 92 MB | cerca de 3% |
+| Miragem tocando na placa de vídeo, modo leve | 170 a 230 MB, mais cerca de 160 MB na placa | 1 a 2% |
 | Miragem com imagem, só o ícone na bandeja | 10 MB | perto de 0% |
 | Miragem com imagem, sem o ícone | 0 | 0% |
 | Miragem com o vídeo em repouso, atrás de uma janela maximizada | cerca de 60 MB | perto de 0% |
 
-A medida na placa foi feita com uma GTX 970 e a versão 1.1. O Hidamari em Flatpak já usa a placa sem configurar nada: neste mesmo computador, ele gastou menos processador tocando (17%) e mais memória (cerca de 407 MB).
+A medida na placa foi feita com uma GTX 970 e a versão 1.1. O Hidamari em Flatpak já usa a placa sem configurar nada: neste mesmo computador, ele gastou menos processador tocando (cerca de 2%) e mais memória (cerca de 407 MB).
 
 ## Instalar
 
@@ -94,7 +94,7 @@ A instalação vale só para o seu usuário. Para remover, rode `./desinstalar.s
 
 Abra o **Miragem** no menu de aplicativos e clique num vídeo ou numa imagem. Os vídeos de `Vídeos/Miragem` e `Vídeos/Hidamari`, as imagens de `Imagens/Miragem` e os papéis de parede do sistema aparecem sozinhos. Para usar outros, clique em **+** ou arraste os arquivos para a janela. O botão de menu, no alto, abre um painel lateral com três páginas:
 
-- **Consumo:** memória, processador, um gráfico dos últimos 5 minutos e se o vídeo usa a placa ou o processador. O resumo no rodapé da janela também abre esta página.
+- **Consumo:** quanto da memória e do processador do computador vai para o Miragem, para os outros programas e quanto está livre. Mostra também um gráfico dos últimos 5 minutos e se o vídeo usa a placa ou o processador. O resumo no rodapé da janela também abre esta página.
 - **Ajustes:** encaixe na tela, modo leve, placa de vídeo, pausa, som, abertura com o computador e ícone na bandeja.
 - **Sobre:** versão, endereços e créditos.
 
